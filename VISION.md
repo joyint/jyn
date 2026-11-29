@@ -89,7 +89,7 @@ Jyn uses the `TODO` prefix for item IDs (configurable via project acronym).
 ```sh
 jyn add <TITLE> [OPTIONS]               # Create a new todo
   jyn add "Review pull request JOY-00D3" --tag work
-  jyn add "Dentist" --due 2026-04-01 --reminder "2026-04-01T08:00:00"
+  jyn add "Dentist" --until 2026-04-01 --reminder "2026-04-01T08:00:00"
   jyn add "Weekly review" --recur "weekly on fri"
 
 jyn done <ID>                           # Mark todo as done
@@ -97,7 +97,7 @@ jyn done <ID>                           # Mark todo as done
 
 jyn ls                                  # List open todos
   jyn ls --all                          # include completed
-  jyn ls --due today                    # due today (includes overdue)
+  jyn ls --until today                    # until today (includes overdue)
   jyn ls --mine                         # for dispatch: todos assigned to me
   jyn ls --tag shopping                 # by tag
 
@@ -105,7 +105,7 @@ jyn show <ID>                           # Detail view
 
 jyn edit <ID> [OPTIONS]                 # Modify a todo
   jyn edit TODO-0001 --title "Buy organic groceries"
-  jyn edit TODO-0001 --due 2026-03-20
+  jyn edit TODO-0001 --until 2026-03-20
 
 jyn rm <ID>                             # Delete a todo
 ```

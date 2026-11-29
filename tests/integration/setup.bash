@@ -18,3 +18,4 @@ teardown() {
     cd /
     rm -rf "$TEST_DIR"
 }
+export TZ=UTC

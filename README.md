@@ -24,7 +24,7 @@
 
 **A fast personal task manager for the terminal.**
 
-Jyn captures a todo in one command and keeps it as a plain YAML file in `.jyn/`, next to whatever you are working on. Due dates, tags, five priority levels and recurring series, with no account, no server and nothing to configure. Jyn is the personal companion to [Joy](https://github.com/joyint/joy) and shares its data model.
+Jyn captures a todo in one command and keeps it as a plain YAML file in `.jyn/`, next to whatever you are working on. Until dates, tags, five priority levels and recurring series, with no account, no server and nothing to configure. Jyn is the personal companion to [Joy](https://github.com/joyint/joy) and shares its data model.
 
 <p align="center">
   <picture>
@@ -36,9 +36,9 @@ Jyn captures a todo in one command and keeps it as a plain YAML file in `.jyn/`,
 ## Why Jyn
 
 - **Capture without thinking.** `jyn add` and a title, quotes only where the shell needs them. Structure is optional and can come later.
-- **Due dates the way you say them.** `today`, `tomorrow`, `fri`, `next monday`, `+3d`, `2w` or a calendar date.
+- **Dates the way you say them.** `today`, `tomorrow`, `fri`, `next monday`, `+3d`, `2w` or a calendar date.
 - **Recurring tasks in plain words.** `--recur "every Monday"` or `"monthly on the 1st"`. Jyn stores it as an iCalendar rule (RFC 5545), and closing an occurrence rolls the task forward to the next one.
-- **A list that knows what is next.** The default order combines urgency and priority; `--sort` and filters by tag or due date are there when you want them.
+- **A list that knows what is next.** The default order combines urgency and priority; `--sort` and filters by tag or until date are there when you want them.
 - **Plain files you own.** One YAML file per task in `.jyn/items/`. Read, grep and version them like anything else in your repository.
 
 ## Install
@@ -78,11 +78,11 @@ irm get.joyint.com/jyn.ps1 | iex
 ```sh
 jyn add Review the deploy script
 jyn add "Fix broken pipeline" --priority high --tag work
-jyn add "Reply to the RFC" --due fri
-jyn add "Standup" --due 2026-04-13 --recur "every Monday"
+jyn add "Reply to the RFC" --until fri
+jyn add "Standup" --until 2026-04-13 --recur "every Monday"
 
 jyn                  # open tasks, smart order
-jyn ls --due today   # due today or overdue
+jyn ls --until today   # until today or overdue
 jyn done 1           # close a task by the number the list shows
 ```
 

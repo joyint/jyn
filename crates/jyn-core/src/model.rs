@@ -1,8 +1,19 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 use joy_core::when::When;
+
+/// A date or an instant on one timeline, for ordering occurrences of a
+/// series: a date is pinned at 00:00 UTC, an instant is itself. This is
+/// what recurrence has always compared by; it is not the instant a day
+/// ends or starts for a person (`When::instant`).
+pub fn utc_instant(when: When) -> DateTime<Utc> {
+    match when {
+        When::Date(d) => Utc.from_utc_datetime(&d.and_time(chrono::NaiveTime::MIN)),
+        When::DateTime(dt) => dt,
+    }
+}
 use serde::{Deserialize, Serialize};
 
 /// A completed (or otherwise overridden) occurrence of a recurring task,
@@ -197,7 +208,7 @@ impl Task {
         if self
             .item
             .until
-            .is_none_or(|d| occurrence.as_utc_instant() < d.as_utc_instant())
+            .is_none_or(|d| utc_instant(occurrence) < utc_instant(d))
         {
             self.item.until = Some(occurrence);
         }
@@ -222,7 +233,7 @@ pub struct Project {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{NaiveDate, TimeZone};
+    use chrono::NaiveDate;
 
     #[test]
     fn task_new_defaults() {
