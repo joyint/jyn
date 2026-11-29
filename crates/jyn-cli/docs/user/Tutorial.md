@@ -30,7 +30,7 @@ jyn add "Rotate the leaked token" --prio critical
 
 ### Due dates
 
-`--due` accepts several forms: `today` and `tomorrow`; a calendar date (`YYYY-MM-DD`, or `MM-DD` / `DD.MM` for the current year); a weekday name (`fri`, `friday`, or `next monday`, always the next such day in the future, never today); or a relative offset (`+3d`, `2w`).
+`--due` accepts several forms: `today`, `yesterday` and `tomorrow`; a calendar date (`YYYY-MM-DD`, or `MM-DD` / `DD.MM` for the current year); a weekday name (`fri`, `friday`, or `next monday`, always the next such day in the future, never today); or a relative offset (`+3d`, `2w`, and `-3d` or `-1w` for the past; write `--due=-3d`, so the minus is not read as an option). Joy reads dates the same way, so these words work in joy too. The due date is stored as the item's `until`; files from before that say `due` still load.
 
 ```sh
 jyn add "Renew the TLS certificate" --due 2026-07-15

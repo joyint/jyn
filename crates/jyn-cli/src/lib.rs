@@ -14,8 +14,8 @@ use clap::{CommandFactory, Parser};
 use clap_complete::engine::ArgValueCompleter;
 use joy_core::model::item::Priority;
 
+use joy_core::when::{self, LabelMode, Urgency, When};
 use jyn_core::display;
-use jyn_core::due::{self, DueSeverity, LabelMode};
 use jyn_core::model::Task;
 use jyn_core::storage;
 
@@ -441,7 +441,7 @@ fn run_add(root: &Path, args: AddArgs, mode: LabelMode) -> Result<()> {
 
     let today = Local::now().date_naive();
     let due_date = match args.due.as_deref() {
-        Some(s) => Some(due::parse_due(s, today).map_err(anyhow::Error::msg)?),
+        Some(s) => Some(when::parse_when(s, today).map_err(anyhow::Error::msg)?),
         None => None,
     };
 
@@ -460,7 +460,7 @@ fn run_add(root: &Path, args: AddArgs, mode: LabelMode) -> Result<()> {
             capabilities: Vec::new(),
         });
     }
-    task.due = due_date;
+    task.item.until = due_date;
     if let Some(input) = args.recur.as_deref() {
         let rrule = jyn_core::recurrence::parse_input(input).map_err(anyhow::Error::msg)?;
         task.recurrence = Some(rrule);
@@ -490,7 +490,7 @@ fn run_add(root: &Path, args: AddArgs, mode: LabelMode) -> Result<()> {
         ));
     }
     if let Some(d) = due_date {
-        let (label_due, sev) = due::render_due(d.date(), today, mode);
+        let (label_due, sev) = when::render_when(d.date(), today, mode);
         line.push_str(&format!("  {}", colored_due(&label_due, sev)));
     }
     if let Some(rule) = task.recurrence.as_deref() {
@@ -509,7 +509,7 @@ enum LsRow<'a> {
     Task(&'a Task),
     Occurrence {
         id: String,
-        due: jyn_core::model::Due,
+        due: When,
         title: String,
     },
 }
@@ -517,7 +517,7 @@ enum LsRow<'a> {
 fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
     let today = Local::now().date_naive();
     let due_filter = match args.due.as_deref() {
-        Some(s) => Some(due::parse_due(s, today).map_err(anyhow::Error::msg)?),
+        Some(s) => Some(when::parse_when(s, today).map_err(anyhow::Error::msg)?),
         None => None,
     };
 
@@ -556,8 +556,8 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
             // 'today' includes overdue, anything else is exact-match.
             // Compare on the date component so a time-bearing due still
             // matches its calendar day.
-            Some(d) if d.date() == today => t.due.is_some_and(|td| td.date() <= today),
-            Some(d) => t.due.is_some_and(|td| td.date() == d.date()),
+            Some(d) if d.date() == today => t.item.until.is_some_and(|td| td.date() <= today),
+            Some(d) => t.item.until.is_some_and(|td| td.date() == d.date()),
         })
         .filter(|t| {
             args.tags
@@ -623,7 +623,7 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
         LsRow::Occurrence { .. } => false,
     });
     let show_due = rows.iter().any(|r| match r {
-        LsRow::Task(t) => t.due.is_some(),
+        LsRow::Task(t) => t.item.until.is_some(),
         LsRow::Occurrence { .. } => true,
     });
     let show_desc = rows.iter().any(|r| match r {
@@ -651,12 +651,12 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
     // show`). Tasks get severity coloring; occurrence rows show the
     // completed occurrence's date with no severity (the past is not
     // "overdue"), dimmed in the print loop below.
-    let due_labels: Vec<(String, Option<DueSeverity>)> = rows
+    let due_labels: Vec<(String, Option<Urgency>)> = rows
         .iter()
         .map(|r| match r {
-            LsRow::Task(t) => match t.due {
+            LsRow::Task(t) => match t.item.until {
                 Some(d) => {
-                    let (label, sev) = due::render_due(d.date(), today, mode);
+                    let (label, sev) = when::render_when(d.date(), today, mode);
                     (label, Some(sev))
                 }
                 None => (String::new(), None),
@@ -911,11 +911,8 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
 /// recurring tasks for the --closed / --all views, most recent first.
 /// These are read-only history rows synthesised from each series'
 /// override list; the bare `#N` always addresses the live series.
-fn collect_occurrences(
-    tasks: &[Task],
-    args: &LsArgs,
-) -> Vec<(String, jyn_core::model::Due, String)> {
-    let mut rows: Vec<(String, jyn_core::model::Due, String)> = Vec::new();
+fn collect_occurrences(tasks: &[Task], args: &LsArgs) -> Vec<(String, When, String)> {
+    let mut rows: Vec<(String, When, String)> = Vec::new();
     for t in tasks {
         if t.archived && !args.all {
             continue;
@@ -1037,13 +1034,13 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
         task.item.title,
         w = label_w
     );
-    if let Some(d) = task.due {
-        let (label, sev) = due::render_due(d.date(), today, mode);
+    if let Some(d) = task.item.until {
+        let (label, sev) = when::render_when(d.date(), today, mode);
         // Append time-of-day for time-bearing variants so the display matches
         // the stored value (e.g. "today 14:00").
         let label_with_time = match d {
-            jyn_core::model::Due::DateTime(dt) => format!("{label} {}", dt.format("%H:%M")),
-            jyn_core::model::Due::Date(_) => label,
+            When::DateTime(dt) => format!("{label} {}", dt.format("%H:%M")),
+            When::Date(_) => label,
         };
         let iso = d.to_string();
         let value = if label_with_time == iso {
@@ -1133,10 +1130,10 @@ fn run_edit(root: &Path, args: EditArgs, mode: LabelMode) -> Result<()> {
         task.item.title = t;
     }
     if args.no_due {
-        task.due = None;
+        task.item.until = None;
     }
     if let Some(s) = args.due.as_deref() {
-        task.due = Some(due::parse_due(s, today).map_err(anyhow::Error::msg)?);
+        task.item.until = Some(when::parse_when(s, today).map_err(anyhow::Error::msg)?);
     }
     if let Some(p) = args.priority {
         task.item.priority = p.into_core();
@@ -1204,8 +1201,8 @@ fn run_edit(root: &Path, args: EditArgs, mode: LabelMode) -> Result<()> {
             colored_priority(&task.item.priority, p_label)
         ));
     }
-    if let Some(d) = task.due {
-        let (lbl, sev) = due::render_due(d.date(), today, mode);
+    if let Some(d) = task.item.until {
+        let (lbl, sev) = when::render_when(d.date(), today, mode);
         line.push_str(&format!("  {}", colored_due(&lbl, sev)));
     }
     if !task.item.tags.is_empty() {
@@ -1283,12 +1280,12 @@ fn run_reopen(root: &Path, id: &str) -> Result<()> {
                 .single()
                 .ok_or_else(|| anyhow::anyhow!("ambiguous local time in '{id}'"))?
                 .with_timezone(&chrono::Utc);
-            jyn_core::model::Due::DateTime(utc)
+            When::DateTime(utc)
         } else {
             let d = chrono::NaiveDate::parse_from_str(occ_str, "%Y-%m-%d").map_err(|_| {
                 anyhow::anyhow!("invalid occurrence in '{id}': expected SERIES@YYYY-MM-DD")
             })?;
-            jyn_core::model::Due::Date(d)
+            When::Date(d)
         };
         let mut task = storage::load_task(root, series).context("loading task")?;
         let now = chrono::Utc::now();
@@ -1430,8 +1427,8 @@ fn apply_sort(tasks: &mut [&Task], mode: SortMode, reverse: bool, today: chrono:
                 (
                     t.archived,
                     is_closed(t),
-                    t.due.is_none(),
-                    t.due.map(|d| d.as_utc_instant()),
+                    t.item.until.is_none(),
+                    t.item.until.map(|d| d.as_utc_instant()),
                     t.item.created,
                 )
             });
@@ -1479,7 +1476,7 @@ fn sort_key(
     today: chrono::NaiveDate,
 ) -> (bool, bool, u8, u8, chrono::DateTime<chrono::Utc>) {
     let closed = matches!(task.item.status, joy_core::model::item::Status::Closed);
-    let urgency: u8 = match task.due {
+    let urgency: u8 = match task.item.until {
         Some(d) => {
             // Urgency bucket on the calendar date; time-of-day does not
             // change today/overdue semantics.
@@ -1506,12 +1503,12 @@ fn sort_key(
     (task.archived, closed, urgency, priority, task.item.created)
 }
 
-fn colored_due(label: &str, severity: DueSeverity) -> String {
+fn colored_due(label: &str, severity: Urgency) -> String {
     match severity {
-        DueSeverity::Overdue => color::danger(label),
-        DueSeverity::Today => color::warning(label),
-        DueSeverity::Soon => color::label(label),
-        DueSeverity::Later => color::inactive(label),
+        Urgency::Overdue => color::danger(label),
+        Urgency::Today => color::warning(label),
+        Urgency::Soon => color::label(label),
+        Urgency::Later => color::inactive(label),
     }
 }
 

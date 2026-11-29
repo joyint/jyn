@@ -151,13 +151,12 @@ load setup
     [ "$status" -eq 0 ]
     [[ "$output" == *"added"*"#1"*"Review PR 42"*"today"*"#work"* ]]
 
-    # YAML carries all fields. The due key is `due` since JYN-000C-B5 (it
-    # may now carry a time-of-day, so the older `due_date` name is no
-    # longer accurate); old files using `due_date:` still load via serde
-    # alias.
+    # YAML carries all fields. The due date is the item's `until` since
+    # JOY-02E9-C5; files from before say `due` or `due_date` and still load.
     yaml=$(ls .jyn/items/TODO-0001-*.yaml)
     grep -q "priority: high" "$yaml"
-    grep -q "^due:"          "$yaml"
+    # the due date is the item's `until` (JOY-02E9-C5)
+    grep -q "^until:"        "$yaml"
     grep -q "^tags:"         "$yaml"
     grep -qF -- "- work"     "$yaml"
 
@@ -318,7 +317,7 @@ load setup
     # 'friday' and '+3d' are valid (JOT-0032-69); 'someday' is not.
     run jyn add --due someday Book dentist
     [ "$status" -ne 0 ]
-    [[ "$output" == *"cannot parse due date"* ]]
+    [[ "$output" == *"cannot read the date"* ]]
 }
 
 @test "add accepts weekday and offset --due values (JOT-0032-69)" {
