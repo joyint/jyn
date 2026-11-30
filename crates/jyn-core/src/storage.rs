@@ -4,7 +4,7 @@
 //! Workspace storage for jyn.
 //!
 //! Jyn reuses joy-core's generic YAML primitives (`store::write_yaml`,
-//! `store::read_yaml`) and ID helpers (`item_filename`, `title_hash_suffix`)
+//! `store::read_yaml`; tasks go through `read_task`) and ID helpers (`item_filename`, `title_hash_suffix`)
 //! to operate on `.jyn/` without duplicating IO logic or requiring changes
 //! to joy-core. See `docs/dev/Architecture.md`.
 
@@ -12,10 +12,11 @@ use std::path::{Path, PathBuf};
 
 use joy_core::items::title_hash_suffix;
 use joy_core::model::item::item_filename;
-use joy_core::store::{read_yaml, write_yaml};
+use joy_core::store::write_yaml;
 
 use crate::error::JynError;
 use crate::model::Task;
+use serde_yaml_ng::Value;
 
 pub const JYN_DIR: &str = ".jyn";
 pub const ITEMS_DIR: &str = "items";
@@ -53,6 +54,34 @@ pub fn ensure_items_dir(root: &Path) -> Result<(), JynError> {
         .map_err(|e| JynError::Other(format!("cannot create {}: {}", dir.display(), e)))
 }
 
+/// A task file from before the due date became the item's `until`
+/// (JOY-02E9-C5) says `due`, or the older `due_date`. It reads as `until`
+/// here, and says `until` when the task is next saved. A file that says
+/// both keeps its `until`. This is the only place that knows the old
+/// words; the job of the migration is the same as joy's item migrations.
+pub fn migrate_due(mut value: Value) -> Value {
+    if let Some(map) = value.as_mapping_mut() {
+        for old in ["due", "due_date"] {
+            if let Some(date) = map.remove(old) {
+                if !map.contains_key("until") {
+                    map.insert("until".into(), date);
+                }
+            }
+        }
+    }
+    value
+}
+
+/// Read one task file, old words included ([`migrate_due`]).
+pub fn read_task(path: &Path) -> Result<Task, JynError> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| JynError::Other(format!("cannot read {}: {}", path.display(), e)))?;
+    let value: Value = serde_yaml_ng::from_str(&text)
+        .map_err(|e| JynError::Other(format!("{}: {}", path.display(), e)))?;
+    serde_yaml_ng::from_value(migrate_due(value))
+        .map_err(|e| JynError::Other(format!("{}: {}", path.display(), e)))
+}
+
 /// Write a task to `.jyn/items/{ID}-{slug}.yaml`.
 pub fn save_task(root: &Path, task: &Task) -> Result<(), JynError> {
     ensure_items_dir(root)?;
@@ -81,8 +110,7 @@ pub fn load_tasks(root: &Path) -> Result<Vec<Task>, JynError> {
 
     let mut tasks = Vec::with_capacity(entries.len());
     for entry in entries {
-        let task: Task = read_yaml(&entry.path())?;
-        tasks.push(task);
+        tasks.push(read_task(&entry.path())?);
     }
     Ok(tasks)
 }
@@ -122,7 +150,7 @@ pub fn find_task_file(root: &Path, id: &str) -> Result<PathBuf, JynError> {
 /// Load a single task by its full or short ID.
 pub fn load_task(root: &Path, id: &str) -> Result<Task, JynError> {
     let path = find_task_file(root, id)?;
-    Ok(read_yaml(&path)?)
+    read_task(&path)
 }
 
 /// Overwrite a task on disk. If the title changed and produced a new
@@ -140,7 +168,7 @@ pub fn update_task(root: &Path, task: &Task) -> Result<(), JynError> {
 /// Delete a task by ID. Returns the deleted task.
 pub fn delete_task(root: &Path, id: &str) -> Result<Task, JynError> {
     let path = find_task_file(root, id)?;
-    let task: Task = read_yaml(&path)?;
+    let task: Task = read_task(&path)?;
     std::fs::remove_file(&path)
         .map_err(|e| JynError::Other(format!("cannot remove {}: {}", path.display(), e)))?;
     Ok(task)
@@ -184,6 +212,51 @@ mod tests {
 
     fn make_task(id: &str, title: &str) -> Task {
         Task::new(id.into(), title.into())
+    }
+
+    /// The file of a task from before `until`, by the word it used.
+    fn old_file(dir: &Path, key: &str, date: &str) {
+        ensure_items_dir(dir).unwrap();
+        let text = format!(
+            "id: TODO-0001-AA\ntitle: Old\ntype: task\nstatus: new\npriority: medium\n{key}: {date}\ncreated: 2026-04-01T00:00:00Z\nupdated: 2026-04-01T00:00:00Z\n"
+        );
+        std::fs::write(items_dir(dir).join("TODO-0001-AA-old.yaml"), text).unwrap();
+    }
+
+    #[test]
+    fn a_task_file_that_says_due_reads_as_until_and_says_until_when_saved() {
+        use joy_core::when::When;
+        for key in ["due", "due_date"] {
+            let dir = tempdir().unwrap();
+            old_file(dir.path(), key, "2026-06-01");
+            let task = load_task(dir.path(), "TODO-0001-AA").unwrap();
+            let day = chrono::NaiveDate::from_ymd_opt(2026, 6, 1).unwrap();
+            assert_eq!(task.item.until, Some(When::Date(day)), "{key}");
+            update_task(dir.path(), &task).unwrap();
+            let text = std::fs::read_to_string(items_dir(dir.path()).join("TODO-0001-AA-old.yaml"))
+                .unwrap();
+            assert!(text.contains("until: 2026-06-01"), "{text}");
+            assert!(!text.contains("due"), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_task_file_that_says_both_keeps_its_until() {
+        use joy_core::when::When;
+        let dir = tempdir().unwrap();
+        old_file(dir.path(), "due", "2026-06-01\nuntil: 2026-07-01");
+        let task = load_task(dir.path(), "TODO-0001-AA").unwrap();
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 7, 1).unwrap();
+        assert_eq!(task.item.until, Some(When::Date(day)));
+        assert_eq!(load_tasks(dir.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_task_without_a_due_date_stays_without() {
+        let dir = tempdir().unwrap();
+        save_task(dir.path(), &make_task("TODO-0001-AB", "Plain")).unwrap();
+        let task = load_task(dir.path(), "TODO-0001-AB").unwrap();
+        assert!(task.item.until.is_none() && task.item.from.is_none());
     }
 
     #[test]

@@ -127,44 +127,43 @@ load setup
 
 @test "add: flags may follow the title words" {
     # Flag after bare multi-word title.
-    run jyn add this is cool --due today
+    run jyn add this is cool --until today
     [ "$status" -eq 0 ]
     [[ "$output" == *"this is cool"*"today"* ]]
-    [[ "$output" != *"--due today"*              ]]
+    [[ "$output" != *"--until today"*              ]]
 
     # Flag after quoted title plus another flag.
-    run jyn add "this is also cool" --due today --tag work
+    run jyn add "this is also cool" --until today --tag work
     [ "$status" -eq 0 ]
     [[ "$output" == *"this is also cool"*"today"*"#work"* ]]
 
     # Flag, title, flag.
-    run jyn add --due today my chore --tag home
+    run jyn add --until today my chore --tag home
     [ "$status" -eq 0 ]
     [[ "$output" == *"my chore"*"today"*"#home"* ]]
 
     # Titles land in YAML without the flag tokens.
-    ! grep -RlF -- "--due today" .jyn/items
+    ! grep -RlF -- "--until today" .jyn/items
 }
 
-@test "add with --due, --priority, --tag shows in ls and on disk" {
-    run jyn add --due today --tag work --priority high Review PR 42
+@test "add with --until, --priority, --tag shows in ls and on disk" {
+    run jyn add --until today --tag work --priority high Review PR 42
     [ "$status" -eq 0 ]
     [[ "$output" == *"added"*"#1"*"Review PR 42"*"today"*"#work"* ]]
 
-    # YAML carries all fields. The due key is `due` since JYN-000C-B5 (it
-    # may now carry a time-of-day, so the older `due_date` name is no
-    # longer accurate); old files using `due_date:` still load via serde
-    # alias.
+    # YAML carries all fields. The due date is the item's `until` since
+    # JOY-02E9-C5; files from before say `due` or `due_date` and still load.
     yaml=$(ls .jyn/items/TODO-0001-*.yaml)
     grep -q "priority: high" "$yaml"
-    grep -q "^due:"          "$yaml"
+    # the until date is the item's `until` (JOY-02E9-C5)
+    grep -q "^until:"        "$yaml"
     grep -q "^tags:"         "$yaml"
     grep -qF -- "- work"     "$yaml"
 
-    # ls grows DUE and TAGS columns only when data is present. Tags are
+    # ls grows UNTIL and TAGS columns only when data is present. Tags are
     # rendered without '#' in the table.
     run jyn
-    [[ "$output" == *"DUE"*   ]]
+    [[ "$output" == *"UNTIL"*   ]]
     [[ "$output" == *"TAGS"*  ]]
     [[ "$output" == *"today"* ]]
     [[ "$output" == *"work"*  ]]
@@ -175,7 +174,7 @@ load setup
     jyn add Plain task >/dev/null
     run jyn
     [[ "$output" == *"ID"*"TITLE"* ]]
-    [[ "$output" != *"DUE"*  ]]
+    [[ "$output" != *"UNTIL"*  ]]
     [[ "$output" != *"TAGS"* ]]
     [[ "$output" != *"ASSIGNEE"* ]]
     [[ "$output" != *"PRIORITY"* ]]
@@ -195,20 +194,20 @@ load setup
     [[ "$row" != *"#work"* ]]
 }
 
-@test "due rendering: full year on ISO dates so 2028 and 2029 differ" {
-    jyn add --due 2028-06-15 same month 2026 >/dev/null
-    jyn add --due 2029-06-15 same month 2027 >/dev/null
+@test "until rendering: full year on ISO dates so 2028 and 2029 differ" {
+    jyn add --until 2028-06-15 same month 2026 >/dev/null
+    jyn add --until 2029-06-15 same month 2027 >/dev/null
     run jyn
     [[ "$output" == *"2028-06-15"* ]]
     [[ "$output" == *"2029-06-15"* ]]
 }
 
-@test "due input: MM-DD and DD.MM shortcuts are accepted" {
-    run jyn add --due 04-30 near a
+@test "until input: MM-DD and DD.MM shortcuts are accepted" {
+    run jyn add --until 04-30 near a
     [ "$status" -eq 0 ]
-    run jyn add --due 25.04 deutsch b
+    run jyn add --until 25.04 deutsch b
     [ "$status" -eq 0 ]
-    run jyn add --due 25.04.2027 deutsch c
+    run jyn add --until 25.04.2027 deutsch c
     [ "$status" -eq 0 ]
     run jyn
     [[ "$output" == *"near a"*    ]]
@@ -261,10 +260,10 @@ load setup
     [[ "$output" != *"med"* ]]
 }
 
-@test "due labels: long by default, short with --short or JYN_SHORT" {
-    jyn add --due today      Must now     >/dev/null
-    jyn add --due tomorrow   Can wait     >/dev/null
-    jyn add --due 2020-01-01 Long overdue >/dev/null
+@test "until labels: long by default, short with --short or JYN_SHORT" {
+    jyn add --until today      Must now     >/dev/null
+    jyn add --until tomorrow   Can wait     >/dev/null
+    jyn add --until 2020-01-01 Long overdue >/dev/null
 
     # Long default
     run jyn
@@ -301,34 +300,34 @@ load setup
     [[ "$output" != *"Review PR"*       ]]
 }
 
-@test "ls --due today includes overdue, excludes future" {
-    jyn add --due today     Must do now      >/dev/null
-    jyn add --due tomorrow  Can wait         >/dev/null
-    jyn add --due 2020-01-01 Ancient overdue >/dev/null
+@test "ls --until today includes overdue, excludes future" {
+    jyn add --until today     Must do now      >/dev/null
+    jyn add --until tomorrow  Can wait         >/dev/null
+    jyn add --until 2020-01-01 Ancient overdue >/dev/null
     jyn add                  Undated         >/dev/null
 
-    run jyn ls --due today
+    run jyn ls --until today
     [[ "$output" == *"Must do now"*      ]]
     [[ "$output" == *"Ancient overdue"*  ]]
     [[ "$output" != *"Can wait"*         ]]
     [[ "$output" != *"Undated"*          ]]
 }
 
-@test "add rejects unknown --due values" {
+@test "add rejects unknown --until values" {
     # 'friday' and '+3d' are valid (JOT-0032-69); 'someday' is not.
-    run jyn add --due someday Book dentist
+    run jyn add --until someday Book dentist
     [ "$status" -ne 0 ]
-    [[ "$output" == *"cannot parse due date"* ]]
+    [[ "$output" == *"cannot read the date"* ]]
 }
 
-@test "add accepts weekday and offset --due values (JOT-0032-69)" {
-    run jyn add --due fri Call dentist
+@test "add accepts weekday and offset --until values (JOT-0032-69)" {
+    run jyn add --until fri Call dentist
     [ "$status" -eq 0 ]
-    run jyn add --due "next monday" Team sync
+    run jyn add --until "next monday" Team sync
     [ "$status" -eq 0 ]
-    run jyn add --due +3d Pay invoice
+    run jyn add --until +3d Pay invoice
     [ "$status" -eq 0 ]
-    run jyn add --due 2w Quarterly review
+    run jyn add --until 2w Quarterly review
     [ "$status" -eq 0 ]
 }
 
@@ -356,7 +355,7 @@ load setup
 }
 
 @test "show: detail view renders all fields" {
-    jyn add -p high --due today --tag shopping \
+    jyn add -p high --until today --tag shopping \
         --description "Organic veggies and fresh bread" \
         Buy groceries >/dev/null
 
@@ -369,7 +368,7 @@ load setup
     [[ "$output" == *"Tags:"*"shopping"*   ]]
     # Middle band carries title + due + description.
     [[ "$output" == *"Title:"*"Buy groceries"* ]]
-    [[ "$output" == *"Due:"*"today"*           ]]
+    [[ "$output" == *"Until:"*"today"*           ]]
     [[ "$output" == *"Description:"*"Organic"* ]]
     # Bottom band carries timestamps.
     [[ "$output" == *"Created:"* ]]
@@ -382,7 +381,7 @@ load setup
     [ "$status" -eq 0 ]
     [[ "$output" == *"Plain task"* ]]
     [[ "$output" != *"Priority:"*    ]]
-    [[ "$output" != *"Due:"*         ]]
+    [[ "$output" != *"Until:"*         ]]
     [[ "$output" != *"Tags:"*        ]]
     [[ "$output" != *"Description:"* ]]
     [[ "$output" != *"Assignees:"*   ]]
@@ -394,13 +393,13 @@ load setup
     [[ "$output" == *"task not found"* ]]
 }
 
-@test "edit: changes title, priority, due, tags, description" {
+@test "edit: changes title, priority, until, tags, description" {
     jyn add --tag initial Buy stuff >/dev/null
 
     run jyn edit 1 \
         --title "Buy organic stuff" \
         --priority critical \
-        --due tomorrow \
+        --until tomorrow \
         --add-tag urgent \
         --remove-tag initial \
         --description "Re-scoped for quality"
@@ -410,7 +409,7 @@ load setup
     run jyn show 1
     [[ "$output" == *"Title:"*"Buy organic stuff"* ]]
     [[ "$output" == *"Prio:"*"critical"*           ]]
-    [[ "$output" == *"Due:"*"tomorrow"*            ]]
+    [[ "$output" == *"Until:"*"tomorrow"*            ]]
     [[ "$output" == *"Tags:"*"urgent"*             ]]
     [[ "$output" != *"initial"*                    ]]
     [[ "$output" == *"Description:"*"Re-scoped"*   ]]
@@ -420,14 +419,14 @@ load setup
     ! ls .jyn/items/TODO-0001-*-buy-stuff*.yaml 2>/dev/null
 }
 
-@test "edit: --no-due and --no-description clear fields" {
-    jyn add --due today --description "some text" Buy milk >/dev/null
+@test "edit: --no-until and --no-description clear fields" {
+    jyn add --until today --description "some text" Buy milk >/dev/null
 
-    run jyn edit 1 --no-due --no-description
+    run jyn edit 1 --no-until --no-description
     [ "$status" -eq 0 ]
 
     run jyn show 1
-    [[ "$output" != *"Due:"*         ]]
+    [[ "$output" != *"Until:"*         ]]
     [[ "$output" != *"Description:"* ]]
 }
 
@@ -590,11 +589,11 @@ load setup
 @test "ls default sort: overdue, today, soon, later, no-date; then priority; then creation" {
     jyn add -p low               a-nodate-low              >/dev/null
     jyn add -p extreme           b-nodate-extreme          >/dev/null
-    jyn add --due 2020-01-01     c-overdue                 >/dev/null
-    jyn add --due today          d-today-default           >/dev/null
-    jyn add --due today -p high  e-today-high              >/dev/null
-    jyn add --due tomorrow       f-tomorrow                >/dev/null
-    jyn add --due 2030-01-01     g-later                   >/dev/null
+    jyn add --until 2020-01-01     c-overdue                 >/dev/null
+    jyn add --until today          d-today-default           >/dev/null
+    jyn add --until today -p high  e-today-high              >/dev/null
+    jyn add --until tomorrow       f-tomorrow                >/dev/null
+    jyn add --until 2030-01-01     g-later                   >/dev/null
     jyn add                      h-will-be-closed          >/dev/null
     jyn close 8                                            >/dev/null
 
@@ -645,10 +644,10 @@ load setup
     [[ "$output" != *"alpha"* ]]
 }
 
-@test "--sort: created / priority / due / title / --reverse" {
+@test "--sort: created / priority / until / title / --reverse" {
     jyn add -p low    zebra     >/dev/null
     jyn add           alpha     >/dev/null
-    jyn add --due 2026-06-01 beta >/dev/null
+    jyn add --until 2026-06-01 beta >/dev/null
     jyn add -p extreme charlie  >/dev/null
 
     # priority: extreme first, low last
@@ -668,8 +667,8 @@ load setup
     [[ $(echo "$rows" | sed -n '1p') == *"zebra"*  ]]
     [[ $(echo "$rows" | sed -n '4p') == *"charlie"* ]]
 
-    # due: beta has a date, others fall to the end
-    run jyn --sort due
+    # until: beta has a date, others fall to the end
+    run jyn --sort until
     rows=$(echo "$output" | grep -E "^#")
     [[ $(echo "$rows" | sed -n '1p') == *"beta"* ]]
 }

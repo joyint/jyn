@@ -17,7 +17,7 @@ Add structure as you go:
 
 ```sh
 jyn add "Fix broken pipeline" --priority high --tag work
-jyn add "Submit travel expenses" --due 2026-06-01 --tag admin
+jyn add "Submit travel expenses" --until 2026-06-01 --tag admin
 ```
 
 ### Priority
@@ -28,14 +28,14 @@ Five levels, from lowest to highest: `low`, `medium`, `high`, `critical`, `extre
 jyn add "Rotate the leaked token" --prio critical
 ```
 
-### Due dates
+### Until dates
 
-`--due` accepts several forms: `today` and `tomorrow`; a calendar date (`YYYY-MM-DD`, or `MM-DD` / `DD.MM` for the current year); a weekday name (`fri`, `friday`, or `next monday`, always the next such day in the future, never today); or a relative offset (`+3d`, `2w`).
+`--until` accepts several forms: `today`, `yesterday` and `tomorrow`; a calendar date (`YYYY-MM-DD`, or `MM-DD` / `DD.MM` for the current year); a weekday name (`fri`, `friday`, or `next monday`, always the next such day in the future, never today); or a relative offset (`+3d`, `2w`, and `-3d` or `-1w` for the past; write `--until=-3d`, so the minus is not read as an option). Joy reads dates the same way, so these words work in joy too. It is the item's `until`: a day you type is kept as the day, with no time, and shown as the day; a time you type is that local moment, stored in UTC and shown in local time. Nothing adds a time you did not give. A day counts as the whole local day when it is compared. Task files from before that say `due` or `due_date` still load.
 
 ```sh
-jyn add "Renew the TLS certificate" --due 2026-07-15
-jyn add "Reply to the RFC" --due fri
-jyn add "Pay the invoice" --due +3d
+jyn add "Renew the TLS certificate" --until 2026-07-15
+jyn add "Reply to the RFC" --until fri
+jyn add "Pay the invoice" --until +3d
 ```
 
 ### Recurring tasks
@@ -43,11 +43,11 @@ jyn add "Pay the invoice" --due +3d
 `--recur` turns a task into a recurring series. The flag takes a short, human-readable phrase that jyn translates into an iCalendar rule (RFC 5545) for storage and sync.
 
 ```sh
-jyn add "Standup" --due 2026-04-13 --recur "every Monday"
-jyn add "Water plants" --due 2026-04-13 --recur daily
-jyn add "Pay rent" --due 2026-04-01 --recur "monthly on the 1st"
-jyn add "Quarterly review" --due 2026-04-01 --recur "every 3 months"
-jyn add "Health check" --due "2026-04-13 14:00" --recur "hourly for 3 times"
+jyn add "Standup" --until 2026-04-13 --recur "every Monday"
+jyn add "Water plants" --until 2026-04-13 --recur daily
+jyn add "Pay rent" --until 2026-04-01 --recur "monthly on the 1st"
+jyn add "Quarterly review" --until 2026-04-01 --recur "every 3 months"
+jyn add "Health check" --until "2026-04-13 14:00" --recur "hourly for 3 times"
 ```
 
 Phrases jyn understands:
@@ -59,7 +59,7 @@ Phrases jyn understands:
 - `monthly on the Nth`, e.g. `monthly on the 1st`, `monthly on the 15th`
 - any of the above followed by `for N times` or `for N <unit>` to cap the series
 
-When you `jyn done` a recurring task, jyn records that occurrence as complete and rolls the due date forward to the next one. Once a capped series is exhausted, the next `done` simply closes the task. `jyn edit ... --recur "..."` changes the rule; `jyn edit ... --no-recur` removes it.
+When you `jyn done` a recurring task, jyn records that occurrence as complete and rolls the until date forward to the next one. Once a capped series is exhausted, the next `done` simply closes the task. `jyn edit ... --recur "..."` changes the rule; `jyn edit ... --no-recur` removes it.
 
 If you are comfortable with RFC 5545, a raw RRULE body like `FREQ=WEEKLY;BYDAY=MO,WE,FR` is accepted as-is for cases the human phrases do not cover.
 
@@ -86,7 +86,7 @@ jyn add "Draft the RFC" --desc "Cover storage layout and migration" --assign me@
 ```sh
 jyn                  # open tasks, smart order
 jyn ls --tag work    # only work tasks
-jyn ls --due today   # due today or overdue
+jyn ls --until today   # until today or overdue
 ```
 
 ### What is shown
@@ -101,10 +101,10 @@ jyn --archived   # only archived tasks
 
 ### Sorting
 
-`--sort` accepts `smart` (the default), `created`, `updated`, `priority`, `due`, and `title`. `smart` surfaces what to do next by combining urgency and priority. Add `--reverse` (short `-r`) to flip the order.
+`--sort` accepts `smart` (the default), `created`, `updated`, `priority`, `until`, and `title`. `smart` surfaces what to do next by combining urgency and priority. Add `--reverse` (short `-r`) to flip the order.
 
 ```sh
-jyn ls --sort due
+jyn ls --sort until
 jyn ls --sort priority --reverse
 ```
 
@@ -139,13 +139,13 @@ jyn -w ~/projects/blog add "Draft post"   # creates ~/projects/blog/.jyn on firs
 jyn show A1
 ```
 
-`jyn edit` changes fields after the fact. Tags and assignees are added and removed individually; due date and description have explicit clear flags.
+`jyn edit` changes fields after the fact. Tags and assignees are added and removed individually; until and description have explicit clear flags.
 
 ```sh
 jyn edit A1 --title "Fix the nightly pipeline" --prio high
 jyn edit A1 --add-tag urgent --remove-tag work
-jyn edit A1 --due 2026-08-01      # set or change the due date
-jyn edit A1 --no-due              # clear the due date
+jyn edit A1 --until 2026-08-01      # set or change until
+jyn edit A1 --no-until              # clear until
 jyn edit A1 --no-desc             # clear the description
 ```
 
