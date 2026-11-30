@@ -50,22 +50,22 @@ load setup
     [ "$status" -ne 0 ]
 }
 
-@test "a day typed as until is the end of that local day, stored in UTC" {
+@test "a day typed as until stays a day, a time typed is that local moment in UTC" {
     TZ=JST-9 jyn add "East" --until 2026-12-01 >/dev/null
     FILE=$(find .jyn/items -name "*east.yaml" | head -1)
-    grep -q "^until: 2026-12-01T14:59:59Z" "$FILE"
-    # shown in local time, the whole day as the day alone
-    TZ=JST-9 run jyn show "#1"
-    [[ "$output" == *"Until:"*"2026-12-01"* ]]
-    [[ "$output" != *"23:59"* ]]
-    TZ=PST8 jyn add "West" --until 2026-12-01 >/dev/null
-    FILE=$(find .jyn/items -name "*west.yaml" | head -1)
-    grep -q "^until: 2026-12-02T07:59:59Z" "$FILE"
+    grep -q "^until: 2026-12-01$" "$FILE"
+    ! grep -q "23:59" "$FILE"
+    # shown as the day, whatever the zone, with no time
+    for zone in JST-9 PST8; do
+        TZ=$zone run jyn show "#1"
+        [[ "$output" == *"Until:"*"2026-12-01"* ]]
+        [[ "$output" != *"23:59"* ]]
+    done
     # a time typed is that local time
     TZ=JST-9 jyn add "Timed" --until "2026-12-01 10:30" >/dev/null
     FILE=$(find .jyn/items -name "*timed.yaml" | head -1)
     grep -q "^until: 2026-12-01T01:30:00Z" "$FILE"
-    TZ=JST-9 run jyn show "#3"
+    TZ=JST-9 run jyn show "#2"
     [[ "$output" == *"10:30"* ]]
 }
 

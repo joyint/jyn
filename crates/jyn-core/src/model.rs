@@ -7,7 +7,7 @@ use joy_core::when::When;
 /// A date or an instant on one timeline, for ordering occurrences of a
 /// series: a date is pinned at 00:00 UTC, an instant is itself. This is
 /// what recurrence has always compared by; it is not the instant a day
-/// ends or starts for a person (`When::instant`).
+/// ends or starts for a person (`When::instant_in`).
 pub fn utc_instant(when: When) -> DateTime<Utc> {
     match when {
         When::Date(d) => Utc.from_utc_datetime(&d.and_time(chrono::NaiveTime::MIN)),

@@ -433,22 +433,15 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
-/// What a person typed as `--until`, read in their local time. A day (or
-/// a word for one) is the instant that ends that local day, which is what
-/// is stored; a time typed is that local time. A recurring task keeps a
-/// day as a day, because a series counts in days (JOY-02E9-C5).
-fn read_until(input: &str, today: chrono::NaiveDate, recurring: bool) -> Result<When> {
-    let when = when::parse_when(input, today).map_err(anyhow::Error::msg)?;
-    Ok(if recurring {
-        when
-    } else {
-        when.resolved_in(Role::Until, &Local)
-    })
+/// What a person typed as `--until`, read in their local time: a day (or a
+/// word for one) stays a day, a time typed is that moment (JOY-02E9-C5).
+fn read_until(input: &str, today: chrono::NaiveDate) -> Result<When> {
+    when::read_in(input, today, &Local).map_err(anyhow::Error::msg)
 }
 
-/// The local day a value ends on, for the urgency label and the buckets.
+/// The local day a value is on, for the urgency label and the buckets.
 fn until_day(when: When) -> chrono::NaiveDate {
-    when.instant(Role::Until).with_timezone(&Local).date_naive()
+    when.local_date()
 }
 
 fn run_add(root: &Path, args: AddArgs, mode: LabelMode) -> Result<()> {
@@ -458,11 +451,8 @@ fn run_add(root: &Path, args: AddArgs, mode: LabelMode) -> Result<()> {
     }
 
     let today = Local::now().date_naive();
-    // A recurring task keeps the day it is typed as, the way a series
-    // always has; any other task stores the instant that ends that local
-    // day (JOY-02E9-C5).
     let until = match args.until.as_deref() {
-        Some(s) => Some(read_until(s, today, args.recur.is_some())?),
+        Some(s) => Some(read_until(s, today)?),
         None => None,
     };
 
@@ -577,12 +567,13 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
             // 'today' includes overdue, anything else is exact-match.
             // Compare on the local day, so an instant matches the day it
             // falls on for the person.
-            Some(d) if d.local_date() == today => t.item.until.is_some_and(|td| {
-                td.instant(Role::Until).with_timezone(&Local).date_naive() <= today
-            }),
-            Some(d) => t.item.until.is_some_and(|td| {
-                td.instant(Role::Until).with_timezone(&Local).date_naive() == d.local_date()
-            }),
+            Some(d) if d.local_date() == today => {
+                t.item.until.is_some_and(|td| td.local_date() <= today)
+            }
+            Some(d) => t
+                .item
+                .until
+                .is_some_and(|td| td.local_date() == d.local_date()),
         })
         .filter(|t| {
             args.tags
@@ -1061,9 +1052,9 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
     );
     if let Some(d) = task.item.until {
         let (label, sev) = when::render_when(until_day(d), today, mode);
-        // The stored instant is shown in local time; the time of day is
-        // added unless the value is the whole day (the last second of it).
-        let shown = d.label(Role::Until);
+        // A moment is shown in local time with its time of day; a day is
+        // shown as the day alone.
+        let shown = d.label();
         let label_with_time = match shown.split_once(' ') {
             Some((_, time)) => format!("{label} {time}"),
             None => label,
@@ -1157,8 +1148,7 @@ fn run_edit(root: &Path, args: EditArgs, mode: LabelMode) -> Result<()> {
         task.item.until = None;
     }
     if let Some(s) = args.until.as_deref() {
-        let recurring = (task.recurrence.is_some() && !args.no_recur) || args.recur.is_some();
-        task.item.until = Some(read_until(s, today, recurring)?);
+        task.item.until = Some(read_until(s, today)?);
     }
     if let Some(p) = args.priority {
         task.item.priority = p.into_core();
@@ -1615,34 +1605,28 @@ mod until_tests {
     }
 
     #[test]
-    fn a_day_typed_as_until_is_stored_as_the_instant_that_ends_it() {
+    fn a_day_typed_as_until_stays_a_day() {
         let today = day(2026, 11, 20);
-        let until = read_until("2026-12-01", today, false).unwrap();
-        // whatever the zone of the machine, it is an instant that is shown
-        // as the whole day and sits on that local day
-        assert!(matches!(until, When::DateTime(_)));
-        assert_eq!(until.label(Role::Until), "2026-12-01");
+        let until = read_until("2026-12-01", today).unwrap();
+        assert_eq!(until, When::Date(day(2026, 12, 1)));
+        assert_eq!(until.label(), "2026-12-01");
         assert_eq!(until_day(until), day(2026, 12, 1));
         // words are days too
-        let tomorrow = read_until("tomorrow", today, false).unwrap();
+        let tomorrow = read_until("tomorrow", today).unwrap();
+        assert_eq!(tomorrow, When::Date(day(2026, 11, 21)));
         assert_eq!(until_day(tomorrow), day(2026, 11, 21));
-    }
-
-    #[test]
-    fn a_recurring_task_keeps_a_day_as_a_day() {
-        let today = day(2026, 11, 20);
         assert_eq!(
-            read_until("2026-12-01", today, true).unwrap(),
-            When::Date(day(2026, 12, 1))
+            read_until("-3d", today).unwrap(),
+            When::Date(day(2026, 11, 17))
         );
-        assert_eq!(until_day(When::Date(day(2026, 12, 1))), day(2026, 12, 1));
     }
 
     #[test]
-    fn a_time_typed_stays_a_time_and_a_bad_word_is_refused() {
+    fn a_time_typed_is_a_moment_and_a_bad_word_is_refused() {
         let today = day(2026, 11, 20);
-        let at = read_until("2026-12-01 10:30", today, false).unwrap();
-        assert_eq!(at.label(Role::Until), "2026-12-01 10:30");
-        assert!(read_until("someday", today, false).is_err());
+        let at = read_until("2026-12-01 10:30", today).unwrap();
+        assert!(matches!(at, When::DateTime(_)));
+        assert_eq!(at.label(), "2026-12-01 10:30");
+        assert!(read_until("someday", today).is_err());
     }
 }
