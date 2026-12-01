@@ -949,9 +949,10 @@ fn collect_occurrences(tasks: &[Task], args: &LsArgs) -> Vec<(String, When, Stri
             ));
         }
     }
-    // Most recent first: compare by UTC instant so date-only and time-bearing
-    // occurrences order consistently.
-    rows.sort_by_key(|row| std::cmp::Reverse(jyn_core::model::utc_instant(row.1)));
+    // Most recent first: compare by instant, a day as the end of the local
+    // day like any `until`, so date-only and time-bearing occurrences order
+    // consistently.
+    rows.sort_by_key(|row| std::cmp::Reverse(row.1.instant(Role::Until)));
     rows
 }
 
@@ -1103,8 +1104,9 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
         println!("{}", color::label("Completed occurrences:"));
         let mut occ: Vec<_> = task.completed_occurrences.iter().collect();
         occ.sort_by(|a, b| {
-            jyn_core::model::utc_instant(b.occurrence)
-                .cmp(&jyn_core::model::utc_instant(a.occurrence))
+            b.occurrence
+                .instant(Role::Until)
+                .cmp(&a.occurrence.instant(Role::Until))
         });
         for o in occ {
             println!(

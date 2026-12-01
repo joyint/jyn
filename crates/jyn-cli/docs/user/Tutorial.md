@@ -30,7 +30,7 @@ jyn add "Rotate the leaked token" --prio critical
 
 ### Until dates
 
-`--until` accepts several forms: `today`, `yesterday` and `tomorrow`; a calendar date (`YYYY-MM-DD`, or `MM-DD` / `DD.MM` for the current year); a weekday name (`fri`, `friday`, or `next monday`, always the next such day in the future, never today); or a relative offset (`+3d`, `2w`, and `-3d` or `-1w` for the past; write `--until=-3d`, so the minus is not read as an option). Joy reads dates the same way, so these words work in joy too. It is the item's `until`: a day you type is kept as the day, with no time, and shown as the day; a time you type is that local moment, stored in UTC and shown in local time. Nothing adds a time you did not give. A day counts as the whole local day when it is compared. Task files from before that say `due` or `due_date` still load.
+`--until` accepts several forms: `today`, `yesterday` and `tomorrow`; a calendar date (`YYYY-MM-DD`, or `MM-DD` / `DD.MM` for the current year); a weekday name (`fri`, `friday`, or `next monday`, always the next such day in the future, never today); or a relative offset with its sign (`+3d`, `+2w`, and `-3d` or `-1w` for the past; write `--until=-3d`, so the minus is not read as an option). Joy reads dates the same way, so these words work in joy too. It is the item's `until`: a day you type is kept as the day, with no time, and shown as the day; a time you type is that local moment, stored in UTC and shown in local time. Nothing adds a time you did not give. A day counts as the whole local day when it is compared. Task files from before that say `due` or `due_date` still load.
 
 ```sh
 jyn add "Renew the TLS certificate" --until 2026-07-15

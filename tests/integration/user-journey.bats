@@ -327,8 +327,11 @@ load setup
     [ "$status" -eq 0 ]
     run jyn add --until +3d Pay invoice
     [ "$status" -eq 0 ]
-    run jyn add --until 2w Quarterly review
+    run jyn add --until +2w Quarterly review
     [ "$status" -eq 0 ]
+    # without its sign a number of days is no point
+    run jyn add --until 2w Quarterly review
+    [ "$status" -ne 0 ]
 }
 
 @test "--color=never produces no ANSI escape codes" {
