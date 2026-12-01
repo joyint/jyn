@@ -7,9 +7,12 @@ default:
 # Run all tests (unit + integration)
 test: test-unit test-int
 
-# Rust unit tests only
+# Rust unit tests only. nextest runs each test in its own process, in
+# parallel across all test binaries (JI-01AC-24); it does not run
+# doctests, so `cargo test --doc` runs them beside it.
 test-unit:
-    cargo test --workspace
+    cargo nextest run --workspace
+    cargo test --doc --workspace
 
 # Integration tests (bats)
 test-int:
@@ -44,8 +47,82 @@ sync-tutorial:
     mkdir -p crates/jyn-cli/docs/user
     cp docs/user/Tutorial.md crates/jyn-cli/docs/user/Tutorial.md
 
-# Run sync-tutorial, fmt-check, lint, test
-check: _toolchain-check sync-tutorial fmt-check lint test
+# Run sync-tutorial, fmt-check, lint, test, unless exactly these inputs passed before (--force)
+check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V; cargo nextest --version; bats --version" "" ARGS)
+
+# The steps of `just check`
+[private]
+_check: sync-tutorial fmt-check lint test
+
+# Run a recipe unless exactly its inputs passed it before (--force)
+[private]
+_once recipe inputs tools vars *ARGS:
+    #!/usr/bin/env bash
+    # A green run is remembered (JI-01AC-24); this recipe is byte for byte
+    # the same in every Joyint justfile, keep the copies identical. Inputs:
+    # `./` or `./<path>` of this repository and `<repo>` or `<repo>:<path>`
+    # of a sibling it builds against, each as committed, `.joy/` left out
+    # (items and logs change no code); the output of each `tools` command;
+    # whether each variable in `vars` is set; the recipe. Any of them with
+    # uncommitted changes: run in full, remember nothing. Markers under
+    # ${XDG_CACHE_HOME:-~/.cache}/joyint-check/<repo>/<recipe>/<key>, in CI
+    # under the runner's tool cache.
+    set -euo pipefail
+    recipe="{{recipe}}" name="{{trim_start_match(recipe, "_")}}" force=false
+    for arg in {{ARGS}}; do
+        case "$arg" in
+            --force) force=true ;;
+            *) echo "Unknown flag: $arg (use --force)" >&2; exit 1 ;;
+        esac
+    done
+    top=$(git rev-parse --show-toplevel)
+    repo=$(basename "$(git remote get-url origin 2>/dev/null || echo "$top")" .git)
+    part() {
+        local label="$1" dir="$2" path="$3"
+        if [ ! -e "$dir/.git" ]; then echo "$label absent"; return 0; fi
+        if [ -n "$(git -C "$dir" status --porcelain -- "$path" ':(exclude).joy')" ]; then
+            echo "$repo: $label has uncommitted changes" >&2; return 1
+        fi
+        if [ "$path" = . ]; then
+            echo "$label $(git -C "$dir" ls-tree HEAD | awk -F '\t' '$2 != ".joy"' | sha256sum)"
+        else
+            echo "$label $path $(git -C "$dir" rev-parse "HEAD:$path" 2>/dev/null || echo none)"
+        fi
+    }
+    inputs() {
+        local entry sib dir path tool tools var
+        echo "recipe $name"
+        for entry in {{inputs}}; do
+            case "$entry" in
+                ./*) path="${entry#./}"; part "$repo" "$top" "${path:-.}" || return 1 ;;
+                *)   sib="${entry%%:*}"; dir="$top/$sib"
+                     [ -e "$dir/.git" ] || dir="$(dirname "$top")/$sib"
+                     path=.; [ "$entry" = "$sib" ] || path="${entry#*:}"
+                     part "$sib" "$dir" "$path" || return 1 ;;
+            esac
+        done
+        IFS=';' read -ra tools <<< "{{tools}}"
+        for tool in "${tools[@]}"; do echo "$tool: $(eval "$tool" 2>&1 | head -1)"; done
+        for var in {{vars}}; do echo "$var ${!var:+set}"; done
+    }
+    key() { local text; text=$(inputs) || return 1; printf '%s\n' "$text" | sha256sum | cut -c1-24; }
+    cache="${RUNNER_TOOL_CACHE:+$RUNNER_TOOL_CACHE/joyint-check}"
+    dir="${cache:-${XDG_CACHE_HOME:-$HOME/.cache}/joyint-check}/$repo/$name"
+    if before=$(key); then
+        if ! $force && [ -f "$dir/$before" ]; then
+            echo "$repo: inputs $before passed \`just $name\` before ($(cat "$dir/$before")). Nothing in them changed, so this run passes on that verdict; \`just $name --force\` runs it again."
+            exit 0
+        fi
+    else
+        before=""
+        echo "$repo: \`just $name\` runs in full and is not remembered"
+    fi
+    "{{just_executable()}}" "$recipe"
+    if [ -n "$before" ] && after=$(key 2>/dev/null) && [ "$after" = "$before" ]; then
+        mkdir -p "$dir"
+        echo "green $(date -u +%Y-%m-%dT%H:%M:%SZ)${GITHUB_RUN_ID:+ in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}" > "$dir/$before.$$"
+        mv "$dir/$before.$$" "$dir/$before"
+    fi
 
 # Check tools and deps
 doctor:
@@ -57,12 +134,13 @@ doctor:
     command -v cargo         >/dev/null && ok cargo cargo           || miss cargo
     command -v rustfmt       >/dev/null && ok rustfmt rustfmt       || miss rustfmt
     command -v clippy-driver >/dev/null && ok clippy-driver clippy  || miss clippy
+    cargo --list 2>/dev/null | grep -q nextest && echo "  cargo-nextest: ok" || miss "cargo-nextest (cargo install cargo-nextest --locked)"
     command -v bats          >/dev/null && ok bats bats             || opt "bats" "pacman -S bats"
     command -v gh            >/dev/null && ok gh "gh (GitHub CLI)" || opt "gh" "https://cli.github.com"
 
-# Setup (nothing extra needed)
+# Install cargo tools for development
 setup:
-    @true
+    cargo install cargo-nextest --locked
 
 # Install to ~/.local/bin/
 install:

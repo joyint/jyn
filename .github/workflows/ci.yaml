@@ -103,7 +103,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: jyn
-      - run: cargo test --workspace
+      # The tests run under cargo-nextest, as `just test-unit` runs them
+      # (JI-01AC-24); nextest does not run doctests, `cargo test --doc`
+      # runs them beside it.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.152
+      - run: cargo nextest run --workspace
+        working-directory: jyn
+      - run: cargo test --doc --workspace
         working-directory: jyn
 
   integration:
