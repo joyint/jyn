@@ -36,7 +36,7 @@ Jyn captures a todo in one command and keeps it as a plain YAML file in `.jyn/`,
 ## Why Jyn
 
 - **Capture without thinking.** `jyn add` and a title, quotes only where the shell needs them. Structure is optional and can come later.
-- **Dates the way you say them.** `today`, `tomorrow`, `fri`, `next monday`, `+3d`, `2w` or a calendar date.
+- **Dates the way you say them.** `today`, `tomorrow`, `fri`, `next monday`, `+3d`, `+2w` or a calendar date.
 - **Recurring tasks in plain words.** `--recur "every Monday"` or `"monthly on the 1st"`. Jyn stores it as an iCalendar rule (RFC 5545), and closing an occurrence rolls the task forward to the next one.
 - **A list that knows what is next.** The default order combines urgency and priority; `--sort` and filters by tag or until date are there when you want them.
 - **Plain files you own.** One YAML file per task in `.jyn/items/`. Read, grep and version them like anything else in your repository.
