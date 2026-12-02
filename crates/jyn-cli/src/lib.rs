@@ -783,8 +783,8 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
     let longest_title = rows
         .iter()
         .map(|r| match r {
-            LsRow::Task(t) => t.item.title.len(),
-            LsRow::Occurrence { title, .. } => title.len(),
+            LsRow::Task(t) => display_width(&t.item.title),
+            LsRow::Occurrence { title, .. } => display_width(title),
         })
         .max()
         .unwrap_or(0);
@@ -874,7 +874,7 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
             // closed tasks.
             LsRow::Occurrence { .. } => color::strikethrough_dim(&title_text),
         };
-        let pad = title_col.saturating_sub(title_text.len());
+        let pad = title_col.saturating_sub(display_width(&title_text));
         line.push_str(&format!(" {styled}{}", " ".repeat(pad)));
         if show_desc {
             // Right-align the count so the digits line up cleanly.
@@ -1582,13 +1582,30 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
 /// original exceeds the limit. Returns the original string untouched
 /// when it already fits.
 fn truncate_title(title: &str, max_len: usize) -> String {
-    if title.len() <= max_len {
+    if display_width(title) <= max_len {
         return title.to_string();
     }
     if max_len <= 3 {
         return ".".repeat(max_len);
     }
-    format!("{}...", &title[..max_len - 3])
+    // the same cut as joy's `ls`: whole characters up to the width
+    let target = max_len - 3;
+    let mut width = 0;
+    let mut end = 0;
+    for c in title.chars() {
+        let w = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+        if width + w > target {
+            break;
+        }
+        width += w;
+        end += c.len_utf8();
+    }
+    format!("{}...", &title[..end])
+}
+
+/// Columns a text takes on screen: not its bytes.
+fn display_width(text: &str) -> usize {
+    unicode_width::UnicodeWidthStr::width(text)
 }
 
 fn render_tags(tags: &[String]) -> String {
@@ -1630,5 +1647,19 @@ mod until_tests {
         assert!(matches!(at, When::DateTime(_)));
         assert_eq!(at.label(), "2026-12-01 10:30");
         assert!(read_until("someday", today).is_err());
+    }
+
+    /// JYN-01: the verifier's trace. At 80 columns the cut is at byte 72,
+    /// in the middle of the `ä` that takes bytes 71 and 72.
+    #[test]
+    fn a_title_is_cut_on_a_character_not_inside_one() {
+        let title = format!("{}ä{}", "a".repeat(71), "bcdef");
+        let cut = truncate_title(&title, 75);
+        assert_eq!(cut, format!("{}ä...", "a".repeat(71)));
+        assert_eq!(display_width(&cut), 75);
+        // an emoji takes two columns and four bytes
+        assert_eq!(truncate_title("ab😀😀😀", 6), "ab...");
+        // what fits stays as it is
+        assert_eq!(truncate_title("Übersicht", 9), "Übersicht");
     }
 }

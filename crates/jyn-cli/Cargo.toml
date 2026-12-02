@@ -23,6 +23,8 @@ chrono = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml_ng = { workspace = true }
 terminal_size = "0.4"
+# Display width of a title, as joy-cli measures it (a byte cut panics on an umlaut).
+unicode-width = "0.2.0"
 # Self-update for cargo-dist-distributed binaries. Receipt-gated, so
 # brew / cargo-install / distro-package builds opt out gracefully.
 axoupdater = { version = "0.10", features = ["blocking"] }
