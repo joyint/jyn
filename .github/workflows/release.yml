@@ -55,6 +55,8 @@ jobs:
       tag: ${{ !github.event.pull_request && github.ref_name || '' }}
       tag-flag: ${{ !github.event.pull_request && format('--tag={0}', github.ref_name) || '' }}
       publishing: ${{ !github.event.pull_request }}
+      joy-tag: ${{ steps.pins.outputs.joy }}
+      crypt-tag: ${{ steps.pins.outputs.crypt }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -62,14 +64,37 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+      # Which joy and crypt a release builds against is read from Cargo.lock,
+      # in this one place: joy-core and joy-crypt are path dependencies, so
+      # the lock holds the versions the release was prepared with. joy tags
+      # its releases v<version> (joy-core), crypt likewise (joy-crypt). The
+      # other jobs take the tags from this job's outputs, so every job of
+      # one release builds the same revision. A tag that does not exist
+      # fails the clone, loudly, instead of building against a moving main.
+      - id: pins
+        name: Pin the joy and crypt revisions from Cargo.lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          version() {
+            v=$(awk -v n="$1" '$0 == "name = \"" n "\"" { getline; print $3 }' Cargo.lock | tr -d '"')
+            printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.+-]+)?$' \
+              || { echo "::error::no version of $1 found in Cargo.lock (got '$v')" >&2; exit 1; }
+            printf '%s' "$v"
+          }
+          joy=v$(version joy-core)
+          crypt=v$(version joy-crypt)
+          echo "joy $joy, crypt $crypt"
+          echo "joy=$joy" >> "$GITHUB_OUTPUT"
+          echo "crypt=$crypt" >> "$GITHUB_OUTPUT"
       # jyn's [patch.crates-io] joy-core points at ../joy/crates/joy-core,
       # and joy-core itself path-depends on ../crypt/crates/joy-crypt.
       # actions/checkout refuses paths above $GITHUB_WORKSPACE, so we shell-
       # clone both public siblings into the parent of the workspace.
       - name: Clone joyint/joy and joyint/crypt siblings
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git clone --depth 1 --branch ${{ steps.pins.outputs.joy }} https://github.com/joyint/joy.git ../joy
+          git clone --depth 1 --branch ${{ steps.pins.outputs.crypt }} https://github.com/joyint/crypt.git ../crypt
       - name: Install dist
         # we specify bash to get pipefail; it guards against the `curl` command
         # failing. otherwise `sh` won't catch that `curl` returned non-0
@@ -140,8 +165,8 @@ jobs:
       # clone both public siblings into the parent of the workspace.
       - name: Clone joyint/joy and joyint/crypt siblings
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git clone --depth 1 --branch ${{ needs.plan.outputs.joy-tag }} https://github.com/joyint/joy.git ../joy
+          git clone --depth 1 --branch ${{ needs.plan.outputs.crypt-tag }} https://github.com/joyint/crypt.git ../crypt
       - name: Install Rust non-interactively if not already installed
         if: ${{ matrix.container }}
         run: |
@@ -225,8 +250,8 @@ jobs:
       # clone both public siblings into the parent of the workspace.
       - name: Clone joyint/joy and joyint/crypt siblings
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git clone --depth 1 --branch ${{ needs.plan.outputs.joy-tag }} https://github.com/joyint/joy.git ../joy
+          git clone --depth 1 --branch ${{ needs.plan.outputs.crypt-tag }} https://github.com/joyint/crypt.git ../crypt
       - name: Install cached dist
         uses: actions/download-artifact@v7
         with:
@@ -283,8 +308,8 @@ jobs:
       # clone both public siblings into the parent of the workspace.
       - name: Clone joyint/joy and joyint/crypt siblings
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git clone --depth 1 --branch ${{ needs.plan.outputs.joy-tag }} https://github.com/joyint/joy.git ../joy
+          git clone --depth 1 --branch ${{ needs.plan.outputs.crypt-tag }} https://github.com/joyint/crypt.git ../crypt
       - name: Install cached dist
         uses: actions/download-artifact@v7
         with:
@@ -370,8 +395,8 @@ jobs:
       # clone both public siblings into the parent of the workspace.
       - name: Clone joyint/joy and joyint/crypt siblings
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git clone --depth 1 --branch ${{ needs.plan.outputs.joy-tag }} https://github.com/joyint/joy.git ../joy
+          git clone --depth 1 --branch ${{ needs.plan.outputs.crypt-tag }} https://github.com/joyint/crypt.git ../crypt
 
   # Submit the new version to WinGet. `needs: host` is the ordering guarantee:
   # the host job uploads the signed Windows zip and creates/updates the GitHub

@@ -25,10 +25,18 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Clone joyint/joy and joyint/crypt siblings
+      # Published against the joy and crypt releases Cargo.lock names (joy-core
+      # and joy-crypt are path dependencies), not against whatever main is at
+      # that minute; the tags are v<version>. See release.yml, step "Pin".
+      - name: Clone joyint/joy and joyint/crypt siblings at the locked releases
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          set -euo pipefail
+          version() { awk -v n="$1" '$0 == "name = \"" n "\"" { getline; print $3 }' Cargo.lock | tr -d '"'; }
+          joy=$(version joy-core)
+          crypt=$(version joy-crypt)
+          test -n "$joy" && test -n "$crypt" || { echo "::error::joy-core or joy-crypt not found in Cargo.lock" >&2; exit 1; }
+          git clone --depth 1 --branch "v$joy" https://github.com/joyint/joy.git ../joy
+          git clone --depth 1 --branch "v$crypt" https://github.com/joyint/crypt.git ../crypt
 
       - uses: dtolnay/rust-toolchain@stable
 

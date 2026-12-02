@@ -65,6 +65,8 @@ jobs:
       val: ${{ steps.plan.outputs.manifest || '{"ci":{"github":{"artifacts_matrix":{"include":null}}}}' }}
       build: ${{ steps.decide.outputs.build }}
       publishing: ${{ github.event_name != 'pull_request' }}
+      joy-sha: ${{ steps.siblings.outputs.joy }}
+      crypt-sha: ${{ steps.siblings.outputs.crypt }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -88,6 +90,23 @@ jobs:
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+      # The nightly builds joy's and crypt's main, as it always did, but the
+      # commit is resolved ONCE, here, and every job clones exactly that one:
+      # a push to joy between two jobs can no longer make the platforms of
+      # one nightly differ.
+      - id: siblings
+        name: Resolve the joy and crypt commits
+        if: ${{ steps.decide.outputs.build == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for repo in joy crypt; do
+            sha=$(git ls-remote "https://github.com/joyint/$repo.git" refs/heads/main | cut -f1)
+            printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$' \
+              || { echo "::error::could not resolve main of joyint/$repo (got '$sha')" >&2; exit 1; }
+            echo "$repo $sha"
+            echo "$repo=$sha" >> "$GITHUB_OUTPUT"
+          done
       # jyn depends on joy-core and joy-crypt via path dependencies into
       # sibling checkouts. actions/checkout refuses paths above
       # $GITHUB_WORKSPACE, so both public repos are cloned via shell into the
@@ -95,8 +114,12 @@ jobs:
       - name: Clone joyint/joy and joyint/crypt siblings
         if: ${{ steps.decide.outputs.build == 'true' }}
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git init ../joy
+          git -C ../joy fetch --depth 1 https://github.com/joyint/joy.git ${{ steps.siblings.outputs.joy }}
+          git -C ../joy checkout --detach FETCH_HEAD
+          git init ../crypt
+          git -C ../crypt fetch --depth 1 https://github.com/joyint/crypt.git ${{ steps.siblings.outputs.crypt }}
+          git -C ../crypt checkout --detach FETCH_HEAD
       - name: Install dist
         if: ${{ steps.decide.outputs.build == 'true' }}
         # bash for pipefail, so a failed curl is not a silent success
@@ -155,8 +178,12 @@ jobs:
           submodules: recursive
       - name: Clone joyint/joy and joyint/crypt siblings
         run: |
-          git clone --depth 1 https://github.com/joyint/joy.git ../joy
-          git clone --depth 1 https://github.com/joyint/crypt.git ../crypt
+          git init ../joy
+          git -C ../joy fetch --depth 1 https://github.com/joyint/joy.git ${{ needs.plan.outputs.joy-sha }}
+          git -C ../joy checkout --detach FETCH_HEAD
+          git init ../crypt
+          git -C ../crypt fetch --depth 1 https://github.com/joyint/crypt.git ${{ needs.plan.outputs.crypt-sha }}
+          git -C ../crypt checkout --detach FETCH_HEAD
       - name: Install Rust non-interactively if not already installed
         if: ${{ matrix.container }}
         run: |
