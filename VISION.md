@@ -1,6 +1,6 @@
 # Jyn -- Vision
 
-Jyn is a personal task manager built on [joy-core](https://github.com/joyint/joy). It provides a fast, Git-native CLI for managing personal tasks with recurring schedules, due dates, and reminders. Mobile access works through CalDAV (Apple Reminders, Google Calendar) without requiring a native app.
+Jyn is a personal task manager built on [joy-core](https://github.com/joyint/joy). It provides a fast, Git-native CLI for managing personal tasks with recurring schedules, due dates, and reminders. Mobile access through CalDAV (Apple Reminders, Google Calendar), without a native app, is planned.
 
 Jyn is licensed under MIT. The CLI and data format are always free and open.
 
@@ -20,7 +20,7 @@ Jyn uses the same `joy-core::Item` struct but with a reduced surface:
 
 | Aspect | Joy | Jyn |
 |--------|-----|-----|
-| Item types | 7 (epic, story, task, bug, rework, decision, idea) | 1 (`task`) |
+| Item types | 8 (epic, story, task, bug, rework, decision, idea, job) | 1 (`task`) |
 | Status states | 6 (new, open, in-progress, review, closed, deferred) | 2 (`new`, `closed`) |
 | Directory | `.joy/` | `.jyn/` |
 | Milestones | Yes | No (use tags or parent items instead) |
@@ -89,7 +89,7 @@ Jyn uses the `TODO` prefix for item IDs (configurable via project acronym).
 ```sh
 jyn add <TITLE> [OPTIONS]               # Create a new todo
   jyn add "Review pull request JOY-00D3" --tag work
-  jyn add "Dentist" --until 2026-04-01 --reminder "2026-04-01T08:00:00"
+  jyn add "Dentist" --until 2026-04-01 --reminder "2026-04-01T08:00:00"   # --reminder planned
   jyn add "Weekly review" --recur "weekly on fri"
 
 jyn done <ID>                           # Mark todo as done
@@ -98,7 +98,7 @@ jyn done <ID>                           # Mark todo as done
 jyn ls                                  # List open todos
   jyn ls --all                          # include completed
   jyn ls --until today                    # until today (includes overdue)
-  jyn ls --mine                         # for dispatch: todos assigned to me
+  jyn ls --mine                         # planned, for dispatch: todos assigned to me
   jyn ls --tag shopping                 # by tag
 
 jyn show <ID>                           # Detail view
@@ -140,11 +140,11 @@ AI agents receive dispatched todos the same way. An agent configured as a respon
 Jyn syncs via Git, identically to Joy:
 
 - **CLI users:** `git push` / `git pull`
-- **CalDAV users:** a compatible server maps `.jyn/` items to VTODO resources
-- **Web users:** a web interface provides browser-based access
+- **CalDAV users (planned):** a compatible server maps `.jyn/` items to VTODO resources
+- **Web users (planned):** a web interface provides browser-based access
 
 ---
 
 ## Related
 
-Jyn is part of the [Joyint ecosystem](https://github.com/joyint/project), which includes Joy (product management), a sync platform, and native apps. For the sync server and CalDAV bridge see the [platform repository](https://github.com/joyint/platform). For Joy (product management) see the [Joy repository](https://github.com/joyint/joy).
+Jyn is part of the [Joyint ecosystem](https://github.com/joyint), which includes Joy (product management), a sync platform, and native apps. For the sync server see the [platform repository](https://github.com/joyint/platform). For Joy (product management) see the [Joy repository](https://github.com/joyint/joy).

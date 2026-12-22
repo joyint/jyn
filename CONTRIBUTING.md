@@ -1,10 +1,12 @@
 # Contributing
 
-This document covers the coding conventions, testing, CI/CD pipeline, and commit message format for the Jyn repository.
+How we develop and deliver Jyn. Vision: [VISION.md](VISION.md); architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-For product vision and CLI design see [VISION.md](VISION.md). For technology choices and architecture see [ARCHITECTURE.md](ARCHITECTURE.md).
+## How We Work
 
-The product backlog lives in `.joy/` and is managed with the `joy` CLI. Run `joy` for a board overview, `joy ls` to list items, `joy show <ID>` for details.
+Every change is tied to a Joy item (`joy add`, `joy start <ID>`, commit with the item id, `joy close <ID>`; see [Backlog Workflow](#backlog-workflow)). Work on a branch, run `just check`, open a pull request against `main`.
+
+Use `just` (justfile) as the project task runner.
 
 ---
 
@@ -26,9 +28,9 @@ The product backlog lives in `.joy/` and is managed with the `joy` CLI. Run `joy
 
 **Edition:** 2021 (or latest stable)
 
-**Formatting:** `rustfmt` with default settings. Always run `cargo fmt --all` before committing.
+**Formatting:** `rustfmt` with default settings. Always run `just fmt` before committing.
 
-**Linting:** `clippy` at `warn` level in CI, with `#[deny(clippy::all)]` in library crates. Run `cargo clippy --workspace -- -D warnings` before pushing.
+**Linting:** `clippy` with `-D warnings` (`just lint`), with `#[deny(clippy::all)]` in library crates.
 
 **Naming:**
 
@@ -71,67 +73,47 @@ There are three kinds of tests and they are never mixed.
   surface. Whatever lies beyond the interface is a mock that lives in test
   code. They need NO INFRASTRUCTURE.
 - **End-to-end tests** act as the user and check the product complete, exactly
-  as the customer has it. Only they may need infrastructure.
+  as the customer has it. Only they may need infrastructure: a database, a
+  container, a started server, the network, a third-party service, a built
+  binary, a browser or a display.
 
-Infrastructure is a database, a container, a started server, the network, a
-third-party service, a built binary, a browser or a display. A test that needs
-any of it is an end-to-end test and drives the real product from outside. A
-unit or component test never skips; an end-to-end test fails when its
-environment is missing.
-
-Test code never ships. Mocks, fakes and fixtures live in test code only, and
-product code has no switch, flag or path that exists for tests. A demo is not a
-test and a test is not a demo.
+A unit or component test never skips; an end-to-end test fails when its
+environment is missing. Test code never ships. Mocks, fakes and fixtures live
+in test code only, and product code has no switch, flag or path that exists
+for tests. A demo is not a test and a test is not a demo.
 
 | Command | Runs |
 |---|---|
+| `just check` | format check, lint, the static guards, the unit and component tests |
 | `just test-units` | the unit tests |
 | `just test-components` | the component tests |
-| `just test` | both, and prints the coverage statistics |
-| `just test-end-to-end` | the end-to-end tests |
-| `just check` | the static checks and `just test` |
+| `just test` | unit and component tests, with the coverage statistics |
+| `just test-end-to-end [group]` | the end-to-end tests: all, or one group |
 
-`just check` is the gate before every push. End-to-end tests run on demand and
-in the nightly CI.
+**Workflow.** While you iterate, run `just check`: it is fast and needs no
+infrastructure; it is the gate before every push. Before a release or a rollout, run `just test-end-to-end`
+once. CI runs `just check` on every pull request and the end-to-end tests in
+the nightly run.
 
-In this repository the unit tests are the `#[cfg(test)]` modules in each crate's `src/`. There are no component tests; `just test-components` says so. The end-to-end tests live in `tests/end-to-end/`: the bats suite (group `bats`) drives the release build of `jyn` from a shell in a temporary directory per case, and `install/` (group `install`) builds on Linux the .deb and .rpm the release builds (`just packages`, nfpm with `packaging/linux/nfpm.yaml`) and checks their contents and a jyn run from the unpacked .deb. `just test-end-to-end` runs both, `just test-end-to-end bats <filter>` or `just test-end-to-end install` one of them. A selection that passed on exactly these inputs before is skipped, as with `just check`; `--force` runs it anyway. Every Rust run goes through cargo-nextest, which gives each case a process of its own.
+**In this repository** `just check` also syncs the tutorial copy. `just check`
+and `just test-end-to-end` pass at once when exactly these inputs passed
+before (for the end-to-end tests: this selection, `all`, `bats` or
+`install`); `--force` runs them anyway. Unit tests are the `#[cfg(test)]`
+modules in `src/`; there are no component tests. End-to-end groups, in
+`tests/end-to-end/`:
 
----
+| Group | Needs |
+|---|---|
+| `bats` | bats; drives the release build of `jyn` from a shell (a bats `--filter` narrows it) |
+| `install` | Linux, nfpm, dpkg-deb, rpm; builds and checks the .deb and .rpm |
 
-## CI/CD
+## CI/CD and Release
 
-Every push and pull request triggers:
+CI (`.github/workflows/ci.yaml`) runs format check, lint, `just test` and a build for every push to `main` and every pull request, and `just test-end-to-end` every night and on manual dispatch.
 
-1. **Format check** -- `just fmt-check`
-2. **Lint** -- `just lint`
-3. **Test** -- `just test`, the unit and component tests with the coverage summary
-4. **Build** -- Debug build
-
-The end-to-end tests (`just test-end-to-end`) run nightly and on manual dispatch, never on a pull request.
-
-Releases are triggered by Git tags (`v0.1.0`, `v1.0.0`, etc.).
+Releases are cut locally: `just release [patch|minor|major]` bumps the version, runs `just check`, records the release and tags it; `just publish` publishes the crates and creates the forge release. The tag starts `release.yml`, which builds the binaries for Linux and macOS (x86_64, aarch64) and Windows (x86_64), the .deb and .rpm and the Homebrew formula.
 
 Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night (and on demand) and replaces the archives of one rolling prerelease with the tag `nightly`. It is for a machine that needs the current state and cannot build it. No package manager offers a nightly: it is a prerelease and its tag carries no version; the workflow checks both after every run.
-
-**Build matrix:**
-
-| Target | OS | Arch |
-|--------|----|------|
-| CLI binary | Linux, macOS, Windows | x86_64, aarch64 |
-
-**Artifacts:**
-
-- Standalone binaries (tar.gz, zip)
-- Homebrew formula
-- Cargo install: `cargo install jyn-cli`
-
----
-
-## Task Runner
-
-Use `just` (justfile) as the project task runner.
-
----
 
 ## Commit Messages
 
@@ -140,6 +122,8 @@ Use conventional commits. Format: `type(scope): description`
 Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`
 
 Scopes: `core`, `cli`, `docs`
+
+Every commit references a Joy item id, or `[no-item]` for infrastructure commits without one.
 
 Examples:
 
@@ -169,7 +153,7 @@ Before 1.0 (0.x releases), breaking changes to commands and flags are permitted.
 
 The product backlog is managed with Joy (the `joy` CLI). Key conventions:
 
-- **Item types:** epic, story, task, bug, rework, decision, idea
+- **Item types:** epic, story, task, bug, rework, decision, idea, job
 - **Priority levels:** critical, high, medium, low
 - **ID scheme:** JYN-0001 to JYN-FFFF (items), JYN-MS-01 to JYN-MS-FF (milestones), hex-based. Pre-existing JOT-xxxx items are kept as historical record after the rename.
 - **Language:** All titles, descriptions, and comments in English
@@ -181,4 +165,4 @@ The product backlog is managed with Joy (the `joy` CLI). Key conventions:
 
 ## Related
 
-Jyn is part of the [Joyint ecosystem](https://github.com/joyint/project). Shared architectural decisions (ADRs) and cross-project conventions are maintained there.
+Jyn is part of the [Joyint ecosystem](https://github.com/joyint). Shared decisions and cross-project conventions live in the Joyint umbrella project.
