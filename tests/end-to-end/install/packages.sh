@@ -29,7 +29,6 @@ rpm="$work/out/joyint-jyn-${version}-1.${rpm_arch}.rpm"
 [ -f "$rpm" ] || fail "no $(basename "$rpm"): $(ls "$work/out")"
 
 files="/usr/bin/jyn
-/usr/share/doc/joyint-jyn/README.md
 /usr/share/licenses/joyint-jyn/LICENSE"
 in_deb=$(dpkg-deb -c "$deb" | awk '$1 !~ /^d/ { sub(/^\./, "", $6); print $6 }' | sort)
 [ "$in_deb" = "$files" ] || fail "the .deb holds
