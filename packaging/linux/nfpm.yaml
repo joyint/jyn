@@ -1,0 +1,47 @@
+# The .deb and .rpm packages of jyn (joyint-jyn), built by nfpm from the
+# release archive jyn-cli-<target>.tar.xz: the release workflow unpacks
+# it into packaging/linux/pkg/ and runs
+#
+#   NFPM_VERSION=<version> NFPM_ARCH=<amd64|arm64> \
+#     nfpm package --config packaging/linux/nfpm.yaml --packager <deb|rpm>
+#
+# from the repository root. The name is the one jyn has on every Linux
+# distribution (AUR joyint-jyn-bin, the app's joyint-app); the command
+# stays jyn.
+name: joyint-jyn
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${NFPM_VERSION}
+release: 1
+section: utils
+priority: optional
+# The maintainer field wants an address; none is chosen yet.
+maintainer: Joydev GmbH (https://joydev.com)
+description: 'Jyn, a personal task manager: Git-native, CLI-first, CalDAV-ready'
+vendor: Joydev GmbH
+homepage: https://joyint.com/en/jyn
+license: MIT
+conflicts:
+  - jyn
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.34)
+      - libgcc-s1
+  rpm:
+    depends:
+      - glibc >= 2.34
+      - libgcc
+contents:
+  - src: packaging/linux/pkg/jyn
+    dst: /usr/bin/jyn
+    file_info:
+      mode: 0755
+  - src: packaging/linux/pkg/LICENSE
+    dst: /usr/share/licenses/joyint-jyn/LICENSE
+    file_info:
+      mode: 0644
+  - src: packaging/linux/pkg/README.md
+    dst: /usr/share/doc/joyint-jyn/README.md
+    file_info:
+      mode: 0644

@@ -40,3 +40,6 @@ AGENTS.md
 .github/prompts/
 ### joy:end
 .DS_Store
+
+# The release archive unpacked for the .deb and .rpm (packaging/linux/nfpm.yaml)
+/packaging/linux/pkg/

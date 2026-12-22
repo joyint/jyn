@@ -502,3 +502,63 @@ jobs:
           fi
           git commit -m "jyn ${TAG#v}"
           git push origin HEAD:main
+
+  # The .deb and .rpm packages (joyint-jyn), files on the release beside the
+  # archives: nfpm repacks the Linux archive the host job published
+  # (packaging/linux/nfpm.yaml) and uploads each package with its .sha256
+  # in the form dist writes. `needs: host` is the ordering guarantee; nothing
+  # needs this job, so a failure shows here and holds nothing else. Not in
+  # the nightly, and not for a prerelease.
+  linux-packages:
+    needs:
+      - plan
+      - host
+    if: ${{ always() && needs.host.result == 'success' && !fromJson(needs.host.outputs.val).announcement_is_prerelease }}
+    runs-on: "ubuntu-22.04"
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            arch: amd64
+          - target: aarch64-unknown-linux-gnu
+            arch: arm64
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      NFPM: v2.49.2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install nfpm
+        shell: bash
+        run: |
+          base="https://github.com/goreleaser/nfpm/releases/download/$NFPM"
+          tarball="nfpm_${NFPM#v}_Linux_x86_64.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" nfpm
+          sudo install -m 0755 nfpm /usr/local/bin/nfpm
+      - name: Build and upload the packages
+        shell: bash
+        env:
+          NFPM_ARCH: ${{ matrix.arch }}
+        run: |
+          archive="jyn-cli-${{ matrix.target }}.tar.xz"
+          gh release download "$TAG" --pattern "$archive" --pattern "$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          mkdir -p packaging/linux/pkg
+          tar -xJf "$archive" -C packaging/linux/pkg --strip-components=1
+          export NFPM_VERSION="${TAG#v}"
+          mkdir -p out
+          nfpm package --config packaging/linux/nfpm.yaml --packager deb --target out/
+          nfpm package --config packaging/linux/nfpm.yaml --packager rpm --target out/
+          cd out
+          for package in *; do
+            sha256sum --binary "$package" > "$package.sha256"
+          done
+          ls -l
+          gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"
