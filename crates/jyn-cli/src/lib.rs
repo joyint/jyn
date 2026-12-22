@@ -88,7 +88,7 @@ enum Commands {
     Config(commands::config::ConfigArgs),
     /// Show the jyn tutorial (use -i to browse chapter by chapter)
     Tutorial(commands::tutorial::TutorialArgs),
-    /// Update the jyn binary to the latest release
+    /// Show the command that upgrades jyn where it was installed
     Update(commands::update::UpdateArgs),
     /// Generate shell completions
     Completions(commands::completions::CompletionsArgs),

@@ -111,7 +111,7 @@ The end-to-end tests (`just test-end-to-end`) run nightly and on manual dispatch
 
 Releases are triggered by Git tags (`v0.1.0`, `v1.0.0`, etc.).
 
-Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night (and on demand) and replaces the archives of one rolling prerelease with the tag `nightly`. It is for a machine that needs the current state and cannot build it. `jyn update`, winget and the installer script never install a nightly: it is a prerelease, its tag carries no version, and it holds no installer script; the workflow checks all three after every run.
+Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night (and on demand) and replaces the archives of one rolling prerelease with the tag `nightly`. It is for a machine that needs the current state and cannot build it. No package manager offers a nightly: it is a prerelease and its tag carries no version; the workflow checks both after every run.
 
 **Build matrix:**
 
