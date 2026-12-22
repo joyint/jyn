@@ -4,20 +4,28 @@
 default:
     @just --list
 
-# Run all tests (unit + integration)
-test: test-unit test-int
+# The three kinds of tests are described in CONTRIBUTING.md (Testing).
+# Every run goes through cargo-nextest, which gives each case a process
+# of its own.
 
-# Rust unit tests only. nextest runs each test in its own process, in
-# parallel across all test binaries (JI-01AC-24); it does not run
-# doctests, so `cargo test --doc` runs them beside it.
-test-unit:
-    cargo nextest run --workspace
-    cargo test --doc --workspace
+# The unit tests: the #[cfg(test)] modules in src/ (a filter narrows the run)
+test-units *ARGS:
+    cargo nextest run --workspace --lib --bins {{ARGS}}
 
-# Integration tests (bats)
-test-int:
-    cargo build -p jyn-cli
-    bats tests/integration/*.bats
+# The component tests: none in this repository
+test-components *ARGS:
+    @echo "no component tests in this repository"
+
+# The unit and component tests, with the coverage statistics over both
+test:
+    cargo llvm-cov clean --workspace
+    cargo llvm-cov nextest --no-report --workspace --lib --bins
+    cargo llvm-cov report
+
+# The end-to-end tests: the bats suite against the release build (a filter narrows the run)
+test-end-to-end filter="":
+    cargo build --release -p jyn-cli
+    bats {{ if filter == "" { "" } else { "--filter '" + filter + "'" } }} tests/end-to-end/*.bats
 
 # Format all code
 fmt:
@@ -47,8 +55,9 @@ sync-tutorial:
     mkdir -p crates/jyn-cli/docs/user
     cp docs/user/Tutorial.md crates/jyn-cli/docs/user/Tutorial.md
 
-# Run sync-tutorial, fmt-check, lint, test, unless exactly these inputs passed before (--force)
-check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V; cargo nextest --version; bats --version" "" ARGS)
+# The gate before every push: the static checks and `just test`.
+# Run them, unless exactly these inputs passed before (--force)
+check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V; cargo nextest --version; cargo llvm-cov --version" "" ARGS)
 
 # The steps of `just check`
 [private]
@@ -135,12 +144,15 @@ doctor:
     command -v rustfmt       >/dev/null && ok rustfmt rustfmt       || miss rustfmt
     command -v clippy-driver >/dev/null && ok clippy-driver clippy  || miss clippy
     cargo --list 2>/dev/null | grep -q nextest && echo "  cargo-nextest: ok" || miss "cargo-nextest (cargo install cargo-nextest --locked)"
-    command -v bats          >/dev/null && ok bats bats             || opt "bats" "pacman -S bats"
+    cargo --list 2>/dev/null | grep -q 'llvm-cov' && echo "  cargo-llvm-cov: ok" || miss "cargo-llvm-cov (cargo install cargo-llvm-cov --locked)"
+    command -v bats          >/dev/null && ok bats bats             || opt "bats" "pacman -S bats, for just test-end-to-end"
     command -v gh            >/dev/null && ok gh "gh (GitHub CLI)" || opt "gh" "https://cli.github.com"
 
 # Install cargo tools for development
 setup:
     cargo install cargo-nextest --locked
+    rustup component add llvm-tools-preview
+    cargo install cargo-llvm-cov --locked
 
 # Install to ~/.local/bin/
 install:

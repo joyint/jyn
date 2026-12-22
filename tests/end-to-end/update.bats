@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # jyn update: receipt-gated binary self-update. JYN-0004-E6.
 #
-# The test binary is not installed by cargo-dist, so it carries no
+# The release build under test is not installed by cargo-dist, so it carries no
 # install receipt. Both `jyn update` and `jyn update --check` must
 # therefore report that the binary is managed by another installer and
 # exit cleanly, without touching the network.
