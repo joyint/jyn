@@ -23,14 +23,37 @@ test:
     cargo llvm-cov report
 
 # The end-to-end tests against the release build: all groups, or one
-# group (bats, install) with what narrows it (a bats --filter)
+# group (bats, install) with what narrows it (a bats --filter), unless
+# exactly these inputs passed this selection before (--force)
 [positional-arguments]
-test-end-to-end group="all" *ARGS:
+test-end-to-end *ARGS:
+    #!/usr/bin/env bash
+    # The same memory as `just check` (_once, JI-01AC-24), per selection:
+    # the record is keyed by the exact arguments, a passed `bats` says
+    # nothing about `all`.
+    set -euo pipefail
+    cd "{{justfile_directory()}}"
+    force=() sel=()
+    for arg in "$@"; do
+        if [ "$arg" = --force ]; then force=(--force); else sel+=("$arg"); fi
+    done
+    [ ${#sel[@]} -gt 0 ] || sel=(all)
+    export JOYINT_END_TO_END_ARGS
+    JOYINT_END_TO_END_ARGS=$(printf '%s\037' "${sel[@]}")
+    tag=$(printf '%s' "$JOYINT_END_TO_END_ARGS" | sha256sum | cut -c1-16)
+    exec "{{just_executable()}}" _once _test-end-to-end "./ joy crypt" \
+        "rustc -V; cargo -V; bats --version; nfpm --version; uname -s; echo arguments $tag" \
+        "" ${force[@]+"${force[@]}"}
+
+# The steps of `just test-end-to-end`, with the selection in JOYINT_END_TO_END_ARGS
+[private]
+_test-end-to-end:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{justfile_directory()}}"
-    group="$1"
-    shift
+    IFS=$'\037' read -ra args <<< "${JOYINT_END_TO_END_ARGS:-all}"
+    group="${args[0]}"
+    set -- "${args[@]:1}"
     case "$group" in all|bats|install) ;;
         *) echo "unknown group: $group (all, bats, install)" >&2; exit 1 ;;
     esac
