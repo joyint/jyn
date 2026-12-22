@@ -64,22 +64,51 @@ fn has_receipt() -> bool {
 /// updates it in place: either it carries a cargo-dist receipt, or it sits in
 /// the install dir (~/.local/bin, e.g. a `just install` build).
 fn package_manager_hint() -> Option<(&'static str, String)> {
+    // The binary itself, not a link to it: Homebrew links
+    // /usr/local/bin/jyn into its Cellar on Intel Macs, and
+    // /usr/local/bin alone says nothing about who put it there.
     let path = std::env::current_exe()
+        .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
         .map(|p| p.to_string_lossy().to_lowercase())
         .unwrap_or_default();
+    if let Some(manager) = manager_by_path(&path) {
+        Some(manager)
+    } else if has_receipt() || path.contains("/.local/bin/") {
+        None
+    } else {
+        // A build tree or a manual copy elsewhere: advise the install
+        // command, without touching the network.
+        Some(("another installer", install_command().to_string()))
+    }
+}
+
+/// The command that installs jyn, in the form a person types on this
+/// system: winget on Windows, the installer each release ships on Linux
+/// and macOS. The one place this command is written.
+fn install_command() -> &'static str {
+    if cfg!(windows) {
+        "winget install -s winget joyint.jyn"
+    } else {
+        "curl -fsSL https://github.com/joyint/jyn/releases/latest/download/jyn-cli-installer.sh | sh"
+    }
+}
+
+/// The package manager a binary at `path` (lower case) belongs to, with
+/// the command that upgrades it there.
+fn manager_by_path(path: &str) -> Option<(&'static str, String)> {
     if path.contains("microsoft\\winget") || path.contains("microsoft/winget") {
         Some(("winget", "winget upgrade -s winget joyint.jyn".to_string()))
     } else if path.contains("/.cargo/") || path.contains("\\.cargo\\") {
         Some(("cargo", "cargo install jyn-cli".to_string()))
-    } else if has_receipt() || path.contains("/.local/bin/") {
-        None
+    } else if path.contains("/cellar/")
+        || path.starts_with("/opt/homebrew/")
+        || path.contains("/.linuxbrew/")
+    {
+        // The Cellar on an Intel Mac and in Linuxbrew, /opt/homebrew on
+        // Apple silicon, ~/.linuxbrew or /home/linuxbrew/.linuxbrew on Linux.
+        Some(("Homebrew", "brew upgrade joyint/tap/jyn".to_string()))
     } else {
-        // A build tree or a manual copy elsewhere: advise via the canonical
-        // installer, without touching the network.
-        Some((
-            "another installer",
-            "curl -fsSL get.joyint.com/jyn | sh".to_string(),
-        ))
+        None
     }
 }
 
@@ -184,4 +213,30 @@ fn run_check() -> Result<()> {
         color::inactive(&format!("up to date ({CURRENT_VERSION})"))
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_homebrew_install_is_told_to_upgrade_through_brew() {
+        let brew = Some(("Homebrew", "brew upgrade joyint/tap/jyn".to_string()));
+        for path in [
+            "/usr/local/cellar/jyn/0.9.0/bin/jyn",
+            "/opt/homebrew/cellar/jyn/0.9.0/bin/jyn",
+            "/opt/homebrew/bin/jyn",
+            "/home/linuxbrew/.linuxbrew/cellar/jyn/0.9.0/bin/jyn",
+            "/home/someone/.linuxbrew/bin/jyn",
+        ] {
+            assert_eq!(manager_by_path(path), brew, "{path}");
+        }
+        // what is not Homebrew's stays nobody's
+        assert_eq!(manager_by_path("/usr/local/bin/jyn"), None);
+        assert_eq!(manager_by_path("/home/someone/.local/bin/jyn"), None);
+        assert_eq!(
+            manager_by_path("/home/someone/.cargo/bin/jyn").map(|(m, _)| m),
+            Some("cargo")
+        );
+    }
 }

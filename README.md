@@ -43,17 +43,13 @@ Jyn captures a todo in one command and keeps it as a plain YAML file in `.jyn/`,
 
 ## Install
 
-macOS / Linux:
-
-```sh
-curl -fsSL get.joyint.com/jyn | sh
-```
-
-Windows:
+Windows (winget):
 
 ```powershell
 winget install -s winget joyint.jyn
 ```
+
+Without winget, take the archive for Windows from the [release page](https://github.com/joyint/jyn/releases/latest).
 
 Arch Linux (AUR):
 
@@ -61,16 +57,16 @@ Arch Linux (AUR):
 yay -S joyint-jyn-bin
 ```
 
+macOS and other Linux distributions have no package yet; the installer of the release is the way there:
+
+```sh
+curl -fsSL https://github.com/joyint/jyn/releases/latest/download/jyn-cli-installer.sh | sh
+```
+
 From source:
 
 ```sh
 cargo install jyn-cli
-```
-
-Windows without winget:
-
-```powershell
-irm get.joyint.com/jyn.ps1 | iex
 ```
 
 ## Quick start
