@@ -451,7 +451,7 @@ jobs:
   # `brew install joyint/tap/jyn` installs this release. `needs: host` is
   # the ordering guarantee, as for winget: the archives the formula points
   # at are on the release before the tap names them. Nothing needs this
-  # job, so its failure never holds the release; a missing token fails it
+  # job, so its failure never holds the release; a missing key fails it
   # with a sentence that names the secret. A prerelease is not published.
   homebrew:
     needs:
@@ -462,30 +462,39 @@ jobs:
     permissions:
       contents: read
     env:
-      # Fine-grained token with contents: write on joyint/homebrew-tap.
-      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      # Deploy key with write access on joyint/homebrew-tap and nothing else.
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
       TAG: ${{ needs.plan.outputs.tag }}
     steps:
-      - name: Refuse without the tap token
-        if: env.HOMEBREW_TAP_TOKEN == ''
+      - name: Refuse without the tap key
+        if: env.HOMEBREW_TAP_DEPLOY_KEY == ''
         run: |
-          echo "::error::HOMEBREW_TAP_TOKEN is not set, the formula for $TAG was not pushed to joyint/homebrew-tap"
+          echo "::error::HOMEBREW_TAP_DEPLOY_KEY is not set, the formula for $TAG was not pushed to joyint/homebrew-tap"
           exit 1
       - name: Fetch the formula
         uses: actions/download-artifact@v7
         with:
           name: artifacts-build-global
           path: global
+      # The host key is pinned to GitHub's ed25519 key, the one
+      # crates/joy-core/data/host-keys.json carries from api.github.com/meta
+      # (SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU), never scanned.
       - name: Push the formula to joyint/homebrew-tap
         shell: bash
         run: |
           test -f global/jyn.rb || { echo "::error::the release built no jyn.rb"; exit 1; }
-          git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/joyint/homebrew-tap.git" tap
+          ssh="$RUNNER_TEMP/ssh"
+          install -d -m 700 "$ssh"
+          printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > "$ssh/tap"
+          chmod 600 "$ssh/tap"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$ssh/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $ssh/tap -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh/known_hosts"
+          git clone --depth 1 git@github.com:joyint/homebrew-tap.git tap
           mkdir -p tap/Formula
           cp global/jyn.rb tap/Formula/jyn.rb
           cd tap
-          git config user.name "joyint-release"
-          git config user.email "release@joyint.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/jyn.rb
           if git diff --cached --quiet; then
             echo "Formula/jyn.rb is already the one of $TAG"
