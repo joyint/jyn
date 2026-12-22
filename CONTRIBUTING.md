@@ -1,6 +1,6 @@
 # Contributing
 
-This document covers the coding conventions, testing strategy, CI/CD pipeline, and commit message format for the Jyn repository.
+This document covers the coding conventions, testing, CI/CD pipeline, and commit message format for the Jyn repository.
 
 For product vision and CLI design see [VISION.md](VISION.md). For technology choices and architecture see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -61,41 +61,40 @@ The header goes on the first line of the file, before any `#![...]` attributes, 
 
 ---
 
-## Testing Strategy
+## Testing
 
-**Test-Driven Development (TDD)** is the default workflow. Write the test first, watch it fail, implement the minimum to pass, refactor.
+There are three kinds of tests and they are never mixed.
 
-### Test Levels
+- **Unit tests** check small things: a function, a module, a single graphical
+  component. They need NO INFRASTRUCTURE.
+- **Component tests** check the interfaces of the product, without a graphical
+  surface. Whatever lies beyond the interface is a mock that lives in test
+  code. They need NO INFRASTRUCTURE.
+- **End-to-end tests** act as the user and check the product complete, exactly
+  as the customer has it. Only they may need infrastructure.
 
-**Unit tests** (Rust `#[cfg(test)]` modules):
+Infrastructure is a database, a container, a started server, the network, a
+third-party service, a built binary, a browser or a display. A test that needs
+any of it is an end-to-end test and drives the real product from outside. A
+unit or component test never skips; an end-to-end test fails when its
+environment is missing.
 
-- Every public function in jyn-core has unit tests
-- Data model serialization/deserialization roundtrips
-- Recurrence rule logic
+Test code never ships. Mocks, fakes and fixtures live in test code only, and
+product code has no switch, flag or path that exists for tests. A demo is not a
+test and a test is not a demo.
 
-**Integration tests** (`tests/` directory):
+| Command | Runs |
+|---|---|
+| `just test-units` | the unit tests |
+| `just test-components` | the component tests |
+| `just test` | both, and prints the coverage statistics |
+| `just test-end-to-end` | the end-to-end tests |
+| `just check` | the static checks and `just test` |
 
-- CLI command execution against real `.jyn/` directories
-- Full workflows: add, done, ls, edit, rm
+`just check` is the gate before every push. End-to-end tests run on demand and
+in the nightly CI.
 
-**Snapshot tests** (for CLI output):
-
-- CLI output is snapshot-tested with `insta`
-- Both color and no-color variants
-
-### Test Commands
-
-```sh
-just test              # Run all tests
-just test-unit         # Rust unit tests only
-just test-int          # Integration tests only
-just test-snap         # Snapshot tests
-just test-coverage     # With coverage report
-```
-
-### Coverage Target
-
-Aim for >80% line coverage on jyn-core. No hard enforcement -- coverage is a signal, not a goal.
+In this repository the unit tests are the `#[cfg(test)]` modules in each crate's `src/`. There are no component tests; `just test-components` says so. The end-to-end tests are the bats suite in `tests/end-to-end/`, which drives the release build of `jyn` from a shell in a temporary directory per case. Every Rust run goes through cargo-nextest, which gives each case a process of its own.
 
 ---
 
@@ -103,10 +102,12 @@ Aim for >80% line coverage on jyn-core. No hard enforcement -- coverage is a sig
 
 Every push and pull request triggers:
 
-1. **Format check** -- `cargo fmt --check`
-2. **Lint** -- `cargo clippy -- -D warnings`
-3. **Test** -- Full test suite
+1. **Format check** -- `just fmt-check`
+2. **Lint** -- `just lint`
+3. **Test** -- `just test`, the unit and component tests with the coverage summary
 4. **Build** -- Debug build
+
+The end-to-end tests (`just test-end-to-end`) run nightly and on manual dispatch, never on a pull request.
 
 Releases are triggered by Git tags (`v0.1.0`, `v1.0.0`, etc.).
 

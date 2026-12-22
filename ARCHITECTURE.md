@@ -96,9 +96,8 @@ jyn/
 │       └── src/
 │           ├── main.rs
 │           └── commands/       # One module per command (add, done, ls, show, edit, rm)
-├── tests/                      # Integration tests
-│   ├── cli/                    # CLI integration tests
-│   └── fixtures/               # Test data (.jyn/ directories)
+├── tests/
+│   └── end-to-end/             # End-to-end tests: bats against the release build
 ├── .joy/                       # Product backlog (managed by joy CLI)
 ├── .github/
 │   └── workflows/              # CI/CD
