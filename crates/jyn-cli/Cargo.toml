@@ -9,6 +9,11 @@ homepage = "https://joyint.com/en/jyn"
 readme = "README.md"
 default-run = "jyn"
 
+# The Homebrew formula is named after the command, not the package:
+# `brew install joyint/tap/jyn`.
+[package.metadata.dist]
+formula = "jyn"
+
 [[bin]]
 name = "jyn"
 path = "src/main.rs"
