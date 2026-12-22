@@ -476,8 +476,8 @@ jobs:
         with:
           name: artifacts-build-global
           path: global
-      # The host key is pinned to GitHub's ed25519 key, the one
-      # crates/joy-core/data/host-keys.json carries from api.github.com/meta
+      # The host key is pinned to GitHub's ed25519 key from
+      # api.github.com/meta
       # (SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU), never scanned.
       - name: Push the formula to joyint/homebrew-tap
         shell: bash
