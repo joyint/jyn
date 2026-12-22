@@ -15,8 +15,10 @@ version: ${NFPM_VERSION}
 release: 1
 section: utils
 priority: optional
-# The maintainer field wants an address; none is chosen yet.
-maintainer: Joydev GmbH (https://joydev.com)
+# The value the desktop app's packages carry: tauri.conf.json names no
+# publisher and no Cargo.toml names authors, so Tauri writes the second
+# part of the identifier com.joydev.joyint.
+maintainer: joydev
 description: 'Jyn, a personal task manager: Git-native, CLI-first, CalDAV-ready'
 vendor: Joydev GmbH
 homepage: https://joyint.com/en/jyn

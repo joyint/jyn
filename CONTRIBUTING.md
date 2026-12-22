@@ -94,7 +94,7 @@ test and a test is not a demo.
 `just check` is the gate before every push. End-to-end tests run on demand and
 in the nightly CI.
 
-In this repository the unit tests are the `#[cfg(test)]` modules in each crate's `src/`. There are no component tests; `just test-components` says so. The end-to-end tests are the bats suite in `tests/end-to-end/`, which drives the release build of `jyn` from a shell in a temporary directory per case. Every Rust run goes through cargo-nextest, which gives each case a process of its own.
+In this repository the unit tests are the `#[cfg(test)]` modules in each crate's `src/`. There are no component tests; `just test-components` says so. The end-to-end tests live in `tests/end-to-end/`: the bats suite (group `bats`) drives the release build of `jyn` from a shell in a temporary directory per case, and `install/` (group `install`) builds on Linux the .deb and .rpm the release builds (`just packages`, nfpm with `packaging/linux/nfpm.yaml`) and checks their contents and a jyn run from the unpacked .deb. `just test-end-to-end` runs both, `just test-end-to-end bats <filter>` or `just test-end-to-end install` one of them. Every Rust run goes through cargo-nextest, which gives each case a process of its own.
 
 ---
 

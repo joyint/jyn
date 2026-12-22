@@ -179,7 +179,19 @@ jobs:
         with:
           workspaces: jyn
       - uses: extractions/setup-just@v3
-      - name: Install bats
-        run: sudo apt-get update && sudo apt-get install -y bats
+      # bats for the bats group; nfpm (the release's version, checked
+      # against its checksums) and rpm for the package check of the
+      # install group.
+      - name: Install bats, nfpm and rpm
+        env:
+          NFPM: v2.49.2
+        run: |
+          sudo apt-get update && sudo apt-get install -y bats rpm
+          base="https://github.com/goreleaser/nfpm/releases/download/$NFPM"
+          tarball="nfpm_${NFPM#v}_Linux_x86_64.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" nfpm
+          sudo install -m 0755 nfpm /usr/local/bin/nfpm
       - run: just test-end-to-end
         working-directory: jyn
