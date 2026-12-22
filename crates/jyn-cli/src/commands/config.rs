@@ -44,8 +44,9 @@ struct SetArgs {
     /// Write to the personal global config (~/.config/jyn/config.yaml).
     #[arg(long, conflicts_with = "local")]
     global: bool,
-    /// Write to the project-local config (./.jyn/config.yaml), creating
-    /// `.jyn/` if it does not exist yet.
+    /// Write to the project-local config
+    ///
+    /// Uses ./.jyn/config.yaml, creating `.jyn/` if it does not exist yet.
     #[arg(long, conflicts_with = "global")]
     local: bool,
 }
