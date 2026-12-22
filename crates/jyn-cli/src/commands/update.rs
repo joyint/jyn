@@ -73,6 +73,8 @@ fn package_manager_hint() -> Option<(&'static str, String)> {
         .unwrap_or_default();
     if let Some(manager) = manager_by_path(&path) {
         Some(manager)
+    } else if let Some(manager) = system_package(&path, |file| file.exists()) {
+        Some(manager)
     } else if has_receipt() || path.contains("/.local/bin/") {
         None
     } else {
@@ -90,6 +92,39 @@ fn install_command() -> &'static str {
         "winget install -s winget joyint.jyn"
     } else {
         "curl -fsSL https://github.com/joyint/jyn/releases/latest/download/jyn-cli-installer.sh | sh"
+    }
+}
+
+/// Where the latest release and its .deb and .rpm packages are.
+const LATEST_RELEASE: &str = "https://github.com/joyint/jyn/releases/latest";
+
+/// The system package a binary in /usr/bin belongs to, read from what the
+/// package left on disk and nothing else: dpkg keeps a file list per
+/// installed package, the .rpm puts its licence under the package's own
+/// name, the AUR package under its own. `exists` is the file system.
+fn system_package(
+    path: &str,
+    exists: impl Fn(&std::path::Path) -> bool,
+) -> Option<(&'static str, String)> {
+    if path != "/usr/bin/jyn" {
+        return None;
+    }
+    let new_package = format!("the new package from {LATEST_RELEASE}");
+    if exists(std::path::Path::new("/var/lib/dpkg/info/joyint-jyn.list")) {
+        Some(("the .deb package joyint-jyn", new_package))
+    } else if exists(std::path::Path::new(
+        "/usr/share/licenses/joyint-jyn/LICENSE",
+    )) {
+        Some(("the .rpm package joyint-jyn", new_package))
+    } else if exists(std::path::Path::new(
+        "/usr/share/licenses/joyint-jyn-bin/LICENSE",
+    )) {
+        Some((
+            "the AUR package joyint-jyn-bin",
+            "yay -Syu joyint-jyn-bin".to_string(),
+        ))
+    } else {
+        None
     }
 }
 
@@ -218,6 +253,41 @@ fn run_check() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_system_package_is_told_where_the_new_one_is() {
+        let only = |present: &'static str| {
+            move |file: &std::path::Path| file == std::path::Path::new(present)
+        };
+        assert_eq!(
+            system_package("/usr/bin/jyn", only("/var/lib/dpkg/info/joyint-jyn.list")),
+            Some((
+                "the .deb package joyint-jyn",
+                "the new package from https://github.com/joyint/jyn/releases/latest".to_string()
+            ))
+        );
+        assert_eq!(
+            system_package(
+                "/usr/bin/jyn",
+                only("/usr/share/licenses/joyint-jyn/LICENSE")
+            )
+            .map(|(manager, _)| manager),
+            Some("the .rpm package joyint-jyn")
+        );
+        assert_eq!(
+            system_package(
+                "/usr/bin/jyn",
+                only("/usr/share/licenses/joyint-jyn-bin/LICENSE")
+            ),
+            Some((
+                "the AUR package joyint-jyn-bin",
+                "yay -Syu joyint-jyn-bin".to_string()
+            ))
+        );
+        // a /usr/bin/jyn no package of ours names, and a binary elsewhere
+        assert_eq!(system_package("/usr/bin/jyn", |_| false), None);
+        assert_eq!(system_package("/usr/local/bin/jyn", |_| true), None);
+    }
 
     #[test]
     fn a_homebrew_install_is_told_to_upgrade_through_brew() {
