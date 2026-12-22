@@ -19,7 +19,7 @@ priority: optional
 # publisher and no Cargo.toml names authors, so Tauri writes the second
 # part of the identifier com.joydev.joyint.
 maintainer: joydev
-description: 'Jyn, a personal task manager: Git-native, CLI-first, CalDAV-ready'
+description: 'Jyn, a personal task manager: plain YAML files, CLI-first'
 vendor: Joydev GmbH
 homepage: https://joyint.com/en/jyn
 license: MIT

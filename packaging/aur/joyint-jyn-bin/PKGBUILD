@@ -12,7 +12,7 @@
 pkgname=joyint-jyn-bin
 pkgver=@PKGVER@
 pkgrel=1
-pkgdesc='Jyn, a personal task manager: Git-native, CLI-first, CalDAV-ready'
+pkgdesc='Jyn, a personal task manager: plain YAML files, CLI-first'
 arch=('x86_64' 'aarch64')
 url='https://joyint.com/jyn'
 license=('MIT')
