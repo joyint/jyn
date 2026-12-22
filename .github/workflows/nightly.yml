@@ -337,7 +337,7 @@ jobs:
           cat > notes.md <<EOF
           The current \`main\` of jyn, built on $today from commit $short.
 
-          This is not a release. \`jyn update\`, winget and the installer scripts never install it; it is here for a machine that needs the current state and cannot build it. Download the archive for your platform, unpack it, and put \`jyn\` on your PATH.
+          This is not a release. \`jyn update\`, winget and the installer script never install it; it is here for a machine that needs the current state and cannot build it. Download the archive for your platform, unpack it, and put \`jyn\` on your PATH.
 
           The Windows binary is signed.
           EOF

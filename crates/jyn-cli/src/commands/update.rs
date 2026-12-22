@@ -31,6 +31,14 @@ pub struct UpdateArgs {
 }
 
 pub fn run(args: UpdateArgs) -> Result<()> {
+    if package_manager_hint().is_none() {
+        let exe = std::env::current_exe().unwrap_or_default();
+        if let Some(sentence) =
+            unpublished_installer(cfg!(windows), has_receipt(), &exe, install_command())
+        {
+            anyhow::bail!(sentence);
+        }
+    }
     if args.check {
         return run_check();
     }
@@ -57,6 +65,25 @@ pub fn run(args: UpdateArgs) -> Result<()> {
 fn has_receipt() -> bool {
     let mut updater = AxoUpdater::new_for(PKG_NAME);
     updater.load_receipt().is_ok()
+}
+
+/// On Windows jyn is installed by winget or from the archive, and no
+/// installer script is published for it. A jyn there that carries an
+/// installer receipt has no release `jyn update` could install from:
+/// this says so, with the install command and the file to delete.
+fn unpublished_installer(
+    windows: bool,
+    receipt: bool,
+    exe: &std::path::Path,
+    command: &str,
+) -> Option<String> {
+    (windows && receipt).then(|| {
+        format!(
+            "this jyn was installed with an installer that is no longer published. \
+             Install jyn with `{command}`, then delete {}",
+            exe.display()
+        )
+    })
 }
 
 /// `Some((manager, cmd))` means the binary is managed elsewhere and jyn must
@@ -253,6 +280,24 @@ fn run_check() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Windows jyn from the installer script that is no longer
+    /// published ends in the install command and the file to delete,
+    /// never in a failed download; nowhere else does this apply.
+    #[test]
+    fn a_windows_install_from_the_unpublished_installer_is_told_to_use_winget() {
+        let exe = std::path::Path::new(r"C:\Users\troi\.local\bin\jyn.exe");
+        let command = "winget install -s winget joyint.jyn";
+        let sentence = unpublished_installer(true, true, exe, command).expect("a sentence");
+        assert!(sentence.contains("no longer published"), "{sentence}");
+        assert!(sentence.contains(command), "{sentence}");
+        assert!(
+            sentence.contains(r"C:\Users\troi\.local\bin\jyn.exe"),
+            "{sentence}"
+        );
+        assert!(unpublished_installer(true, false, exe, command).is_none());
+        assert!(unpublished_installer(false, true, exe, command).is_none());
+    }
 
     #[test]
     fn a_system_package_is_told_where_the_new_one_is() {
