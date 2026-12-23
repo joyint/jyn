@@ -70,9 +70,13 @@ _test-end-to-end:
     IFS=$'\037' read -ra args <<< "${JOYINT_END_TO_END_ARGS:-all}"
     group="${args[0]}"
     set -- "${args[@]:1}"
-    case "$group" in all|bats|install) ;;
-        *) echo "unknown group: $group (all, bats, install)" >&2; exit 1 ;;
+    case "$group" in all|bats|install|release) ;;
+        *) echo "unknown group: $group (all, bats, install, release)" >&2; exit 1 ;;
     esac
+    if [ "$group" = all ] || [ "$group" = release ]; then
+        # `just release` against a local origin, joy and cargo stood in
+        bats tests/end-to-end/release/release.bats
+    fi
     if [ "$group" = all ] || [ "$group" = bats ]; then
         cargo build --release -p jyn-cli
         bats ${1:+--filter "$1"} tests/end-to-end/*.bats
