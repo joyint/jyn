@@ -88,7 +88,7 @@ enum Commands {
     Config(commands::config::ConfigArgs),
     /// Show the jyn tutorial (use -i to browse chapter by chapter)
     Tutorial(commands::tutorial::TutorialArgs),
-    /// Update the jyn binary to the latest release
+    /// Show the command that upgrades jyn where it was installed
     Update(commands::update::UpdateArgs),
     /// Generate shell completions
     Completions(commands::completions::CompletionsArgs),
@@ -311,7 +311,7 @@ fn print_welcome(root: &Path) {
     );
     println!();
     println!("  No tasks yet. Try:");
-    println!("    jyn add \"Review pull request JOY-00D3\" --tag work");
+    println!("    jyn add \"Review the release notes\" --tag work");
     println!("    jyn add \"Call Lisa\" --tag personal --prio high");
     println!("    jyn ls");
     println!("    jyn done 1");

@@ -1,6 +1,6 @@
 # jyn
 
-[Jyn](https://joyint.com/en/jyn) - a Git-native personal task manager.
+[Jyn](https://joyint.com/en/jyn) - a personal task manager.
 
 Thin alias crate that installs the `jyn` binary directly. All logic lives in
 [`jyn-cli`](https://crates.io/crates/jyn-cli); this crate exists so users can

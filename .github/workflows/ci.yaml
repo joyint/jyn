@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The nightly run: the end-to-end tests (job end-to-end).
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -28,6 +32,10 @@ jobs:
   fmt:
     name: Format
     runs-on: ubuntu-latest
+    # The nightly schedule is for the end-to-end tests. Every job of the
+    # per-push gate needs this one, and a skipped job skips what needs
+    # it, so this single condition keeps the gate off the nightly run.
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,7 +55,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - run: cargo fmt --all -- --check
+      - uses: extractions/setup-just@v3
+      - run: just fmt-check
         working-directory: jyn
 
   lint:
@@ -76,9 +85,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: jyn
-      - run: cargo clippy --workspace -- -D warnings
+      - uses: extractions/setup-just@v3
+      - run: just lint
         working-directory: jyn
 
+  # The unit and component tests with the coverage summary (`just test`,
+  # CONTRIBUTING.md, Testing). Each case runs under cargo-nextest in a
+  # process of its own.
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -100,54 +113,22 @@ jobs:
           path: crypt
           token: ${{ secrets.ORG_READ_TOKEN || github.token }}
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: jyn
-      # The tests run under cargo-nextest, as `just test-unit` runs them
-      # (JI-01AC-24); nextest does not run doctests, `cargo test --doc`
-      # runs them beside it.
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest@0.9.152
-      - run: cargo nextest run --workspace
-        working-directory: jyn
-      - run: cargo test --doc --workspace
-        working-directory: jyn
-
-  integration:
-    name: Integration (bats)
-    runs-on: ubuntu-latest
-    needs: fmt
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: jyn
-      - uses: actions/checkout@v4
-        with:
-          repository: joyint/joy
-          ref: main
-          path: joy
-          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
-      - uses: actions/checkout@v4
-        with:
-          repository: joyint/crypt
-          ref: main
-          path: crypt
-          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: jyn
-      - run: sudo apt-get update && sudo apt-get install -y bats
-      - run: cargo build -p jyn-cli
-        working-directory: jyn
-      - run: bats tests/integration/*.bats
+          tool: cargo-nextest@0.9.152,cargo-llvm-cov
+      - uses: extractions/setup-just@v3
+      - run: just test
         working-directory: jyn
 
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint, test, integration]
+    needs: [lint, test]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -169,4 +150,48 @@ jobs:
         with:
           workspaces: jyn
       - run: cargo build --workspace
+        working-directory: jyn
+
+  # The end-to-end tests against the release build (`just
+  # test-end-to-end`): nightly and on demand, never on a pull request.
+  end-to-end:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: jyn
+      - uses: actions/checkout@v4
+        with:
+          repository: joyint/joy
+          ref: main
+          path: joy
+          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
+      - uses: actions/checkout@v4
+        with:
+          repository: joyint/crypt
+          ref: main
+          path: crypt
+          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: jyn
+      - uses: extractions/setup-just@v3
+      # bats for the bats group; nfpm (the release's version, checked
+      # against its checksums) and rpm for the package check of the
+      # install group.
+      - name: Install bats, nfpm and rpm
+        env:
+          NFPM: v2.49.2
+        run: |
+          sudo apt-get update && sudo apt-get install -y bats rpm
+          base="https://github.com/goreleaser/nfpm/releases/download/$NFPM"
+          tarball="nfpm_${NFPM#v}_Linux_x86_64.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" nfpm
+          sudo install -m 0755 nfpm /usr/local/bin/nfpm
+      - run: just test-end-to-end
         working-directory: jyn

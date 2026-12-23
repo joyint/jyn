@@ -4,20 +4,90 @@
 default:
     @just --list
 
-# Run all tests (unit + integration)
-test: test-unit test-int
+# The three kinds of tests are described in CONTRIBUTING.md (Testing).
+# Every run goes through cargo-nextest, which gives each case a process
+# of its own.
 
-# Rust unit tests only. nextest runs each test in its own process, in
-# parallel across all test binaries (JI-01AC-24); it does not run
-# doctests, so `cargo test --doc` runs them beside it.
-test-unit:
-    cargo nextest run --workspace
-    cargo test --doc --workspace
+# The unit tests: the #[cfg(test)] modules in src/ (a filter narrows the run)
+[positional-arguments]
+test-units *ARGS:
+    #!/usr/bin/env bash
+    # Held back by a run of the same checkout (_once, --lock-only): the filter travels in JOYINT_TEST_ARGS.
+    set -euo pipefail
+    export JOYINT_TEST_ARGS
+    JOYINT_TEST_ARGS=$(printf '%s\037' "$@")
+    exec "{{just_executable()}}" _once _test-units "./" "" "" --lock-only
 
-# Integration tests (bats)
-test-int:
-    cargo build -p jyn-cli
-    bats tests/integration/*.bats
+[private]
+_test-units:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    IFS=$'\037' read -ra args <<< "${JOYINT_TEST_ARGS:-}"
+    cargo nextest run --workspace --lib --bins ${args[@]+"${args[@]}"}
+
+# The component tests: none in this repository
+test-components *ARGS:
+    @echo "no component tests in this repository"
+
+# The unit and component tests, with the coverage statistics over both
+test: (_once "_test" "./" "" "" "--lock-only")
+
+[private]
+_test:
+    cargo llvm-cov clean --workspace
+    cargo llvm-cov nextest --no-report --workspace --lib --bins
+    cargo llvm-cov report
+
+# The end-to-end tests against the release build: all groups, or one
+# group (bats, install) with what narrows it (a bats --filter), unless
+# exactly these inputs passed this selection before (--force)
+[positional-arguments]
+test-end-to-end *ARGS:
+    #!/usr/bin/env bash
+    # The same memory as `just check` (_once, JI-01AC-24), per selection:
+    # the record is keyed by the exact arguments, a passed `bats` says
+    # nothing about `all`.
+    set -euo pipefail
+    cd "{{justfile_directory()}}"
+    force=() sel=()
+    for arg in "$@"; do
+        if [ "$arg" = --force ]; then force=(--force); else sel+=("$arg"); fi
+    done
+    [ ${#sel[@]} -gt 0 ] || sel=(all)
+    export JOYINT_END_TO_END_ARGS
+    JOYINT_END_TO_END_ARGS=$(printf '%s\037' "${sel[@]}")
+    tag=$(printf '%s' "$JOYINT_END_TO_END_ARGS" | sha256sum | cut -c1-16)
+    exec "{{just_executable()}}" _once _test-end-to-end "./ joy crypt" \
+        "rustc -V; cargo -V; bats --version; nfpm --version; uname -s; echo arguments $tag" \
+        "" ${force[@]+"${force[@]}"}
+
+# The steps of `just test-end-to-end`, with the selection in JOYINT_END_TO_END_ARGS
+[private]
+_test-end-to-end:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{justfile_directory()}}"
+    IFS=$'\037' read -ra args <<< "${JOYINT_END_TO_END_ARGS:-all}"
+    group="${args[0]}"
+    set -- "${args[@]:1}"
+    case "$group" in all|bats|install) ;;
+        *) echo "unknown group: $group (all, bats, install)" >&2; exit 1 ;;
+    esac
+    if [ "$group" = all ] || [ "$group" = bats ]; then
+        cargo build --release -p jyn-cli
+        bats ${1:+--filter "$1"} tests/end-to-end/*.bats
+    fi
+    if [ "$group" = all ] || [ "$group" = install ]; then
+        # on Linux the .deb and .rpm the release builds
+        if [ "$(uname -s)" = Linux ]; then
+            tests/end-to-end/install/packages.sh
+        fi
+    fi
+
+# Build the .deb and .rpm from the release build into target/packages,
+# as the release job builds them from the release archive
+packages:
+    packaging/linux/package.sh target/packages
 
 # Format all code
 fmt:
@@ -47,8 +117,9 @@ sync-tutorial:
     mkdir -p crates/jyn-cli/docs/user
     cp docs/user/Tutorial.md crates/jyn-cli/docs/user/Tutorial.md
 
-# Run sync-tutorial, fmt-check, lint, test, unless exactly these inputs passed before (--force)
-check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V; cargo nextest --version; bats --version" "" ARGS)
+# The gate before every push: the static checks and `just test`.
+# Run them, unless exactly these inputs passed before (--force)
+check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V; cargo nextest --version; cargo llvm-cov --version" "" ARGS)
 
 # The steps of `just check`
 [private]
@@ -66,12 +137,18 @@ _once recipe inputs tools vars *ARGS:
     # whether each variable in `vars` is set; the recipe. Any of them with
     # uncommitted changes: run in full, remember nothing. Markers under
     # ${XDG_CACHE_HOME:-~/.cache}/joyint-check/<repo>/<recipe>/<key>, in CI
-    # under the runner's tool cache.
+    # under the runner's tool cache. One run per checkout at a time: `just
+    # test` starts with `cargo llvm-cov clean`, which removes the test
+    # binaries of a run in progress (nextest exit 104). A second run waits
+    # for the first (flock on a file next to the markers, held until this
+    # script ends, passed on to the recipes it starts); `--lock-only` takes
+    # the lock and remembers nothing.
     set -euo pipefail
-    recipe="{{recipe}}" name="{{trim_start_match(recipe, "_")}}" force=false
+    recipe="{{recipe}}" name="{{trim_start_match(recipe, "_")}}" force=false lockonly=false
     for arg in {{ARGS}}; do
         case "$arg" in
             --force) force=true ;;
+            --lock-only) lockonly=true ;;
             *) echo "Unknown flag: $arg (use --force)" >&2; exit 1 ;;
         esac
     done
@@ -107,7 +184,20 @@ _once recipe inputs tools vars *ARGS:
     }
     key() { local text; text=$(inputs) || return 1; printf '%s\n' "$text" | sha256sum | cut -c1-24; }
     cache="${RUNNER_TOOL_CACHE:+$RUNNER_TOOL_CACHE/joyint-check}"
-    dir="${cache:-${XDG_CACHE_HOME:-$HOME/.cache}/joyint-check}/$repo/$name"
+    root="${cache:-${XDG_CACHE_HOME:-$HOME/.cache}/joyint-check}"
+    dir="$root/$repo/$name"
+    lockfile="$root/$repo/lock-$(printf '%s' "$top" | sha256sum | cut -c1-16)"
+    if [ "${JOYINT_CHECK_LOCK:-}" != "$lockfile" ]; then
+        if command -v flock >/dev/null; then
+            mkdir -p "$root/$repo"
+            exec 9>"$lockfile"
+            flock -n 9 || { echo "$repo: another run in this checkout is in progress, waiting for it to finish"; flock 9; }
+            export JOYINT_CHECK_LOCK="$lockfile"
+        else
+            echo "$repo: flock is missing, a second run in this checkout is not held back" >&2
+        fi
+    fi
+    if $lockonly; then exec "{{just_executable()}}" "$recipe"; fi
     if before=$(key); then
         if ! $force && [ -f "$dir/$before" ]; then
             echo "$repo: inputs $before passed \`just $name\` before ($(cat "$dir/$before")). Nothing in them changed, so this run passes on that verdict; \`just $name --force\` runs it again."
@@ -128,19 +218,25 @@ _once recipe inputs tools vars *ARGS:
 doctor:
     #!/usr/bin/env bash
     red=$'\033[31m' reset=$'\033[0m'
-    ok()   { local v; v=$("$1" --version 2>/dev/null) && echo "  $2: $v" || echo "  $2: ok"; }
+    ok()   { local v; v=$("$1" --version 2>/dev/null | head -n1) && [ -n "$v" ] && echo "  $2: $v" || echo "  $2: ok"; }
     miss() { printf "  %s%s: MISSING%s\n" "$red" "$1" "$reset"; }
     opt()  { printf "  %s%s: MISSING (optional, %s)%s\n" "$red" "$1" "$2" "$reset"; }
     command -v cargo         >/dev/null && ok cargo cargo           || miss cargo
     command -v rustfmt       >/dev/null && ok rustfmt rustfmt       || miss rustfmt
     command -v clippy-driver >/dev/null && ok clippy-driver clippy  || miss clippy
     cargo --list 2>/dev/null | grep -q nextest && echo "  cargo-nextest: ok" || miss "cargo-nextest (cargo install cargo-nextest --locked)"
-    command -v bats          >/dev/null && ok bats bats             || opt "bats" "pacman -S bats"
+    cargo --list 2>/dev/null | grep -q 'llvm-cov' && echo "  cargo-llvm-cov: ok" || miss "cargo-llvm-cov (cargo install cargo-llvm-cov --locked)"
+    command -v bats          >/dev/null && ok bats bats             || opt "bats" "pacman -S bats, for just test-end-to-end"
+    command -v nfpm          >/dev/null && echo "  nfpm: $(nfpm --version 2>/dev/null | awk '/^GitVersion:/ {print $2}')" || opt "nfpm" "https://nfpm.goreleaser.com/docs/install/, for just packages and just test-end-to-end install"
+    command -v dpkg-deb      >/dev/null && ok dpkg-deb dpkg-deb     || opt "dpkg-deb" "apt install dpkg, for just test-end-to-end install"
+    command -v rpm           >/dev/null && ok rpm rpm               || opt "rpm" "apt install rpm, for just test-end-to-end install"
     command -v gh            >/dev/null && ok gh "gh (GitHub CLI)" || opt "gh" "https://cli.github.com"
 
 # Install cargo tools for development
 setup:
     cargo install cargo-nextest --locked
+    rustup component add llvm-tools-preview
+    cargo install cargo-llvm-cov --locked
 
 # Install to ~/.local/bin/
 install:

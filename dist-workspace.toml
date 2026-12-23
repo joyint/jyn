@@ -23,13 +23,14 @@ ci = "github"
 # instead of the auto-generated 'gh release create' that conflicts with
 # joy's own forge-release step. See release.yml comment block.
 allow-dirty = ["ci"]
-# Installers we still want cargo-dist to produce as build artifacts (the
-# hand-written workflow uploads them).
-installers = ["shell", "powershell"]
-# Where the installer script drops the binary (Linux/macOS). Inside PATH
-# on most distributions; the script warns the user and offers to add it
-# if missing.
-install-path = "~/.local/bin"
+# `homebrew` is the formula the release's homebrew job commits into the
+# tap below; the formula is named `jyn` in crates/jyn-cli/Cargo.toml, so
+# a customer types `brew install joyint/tap/jyn`.
+installers = ["homebrew"]
+# The tap the formula goes to (github.com/joyint/homebrew-tap). dist's own
+# publish job is not used: release.yml is hand-maintained and its homebrew
+# job pushes the formula.
+tap = "joyint/homebrew-tap"
 # Target platforms to build for (Rust target-triple syntax).
 targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 # Build each package separately with 'cargo build -p <pkg>' instead of

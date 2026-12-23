@@ -1,6 +1,6 @@
 # jyn-cli
 
-CLI for [Jyn](https://joyint.com/en/jyn) - a Git-native personal task manager.
+CLI for [Jyn](https://joyint.com/en/jyn) - a personal task manager.
 
 Manage personal tasks and recurring items from your terminal.
 Data lives as YAML in your Git repo - no server, no sync service required.

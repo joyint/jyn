@@ -3,11 +3,16 @@ name = "jyn-cli"
 version = "0.9.0"
 edition = "2021"
 license = "MIT"
-description = "Personal task manager - Git-native, CLI-first, CalDAV-ready"
+description = "Personal task manager - plain YAML files, CLI-first"
 repository = "https://github.com/joyint/jyn"
 homepage = "https://joyint.com/en/jyn"
 readme = "README.md"
 default-run = "jyn"
+
+# The Homebrew formula is named after the command, not the package:
+# `brew install joyint/tap/jyn`.
+[package.metadata.dist]
+formula = "jyn"
 
 [[bin]]
 name = "jyn"
@@ -25,6 +30,3 @@ serde_yaml_ng = { workspace = true }
 terminal_size = "0.4"
 # Display width of a title, as joy-cli measures it (a byte cut panics on an umlaut).
 unicode-width = "0.2.0"
-# Self-update for cargo-dist-distributed binaries. Receipt-gated, so
-# brew / cargo-install / distro-package builds opt out gracefully.
-axoupdater = { version = "0.10", features = ["blocking"] }

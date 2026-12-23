@@ -1,9 +1,9 @@
 # jyn-core
 
-Core library for [Jyn](https://joyint.com/en/jyn) - a Git-native personal task manager.
+Core library for [Jyn](https://joyint.com/en/jyn) - a personal task manager.
 
-Extends [joy-core](https://crates.io/crates/joy-core) with recurrence rules,
-personal task semantics, and CalDAV-ready data structures.
+Extends [joy-core](https://crates.io/crates/joy-core) with recurrence rules
+(iCalendar RRULE, RFC 5545) and personal task semantics.
 
 ## Usage
 
