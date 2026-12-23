@@ -135,7 +135,23 @@ Each test depth has its moment:
 
 CI (`.github/workflows/ci.yaml`) runs format check, lint, `just test` and a build for every push to `main` and every pull request, and `just test-end-to-end` every night and on manual dispatch. The end-to-end tests never run on a pull request.
 
-Releases are cut locally: `just release [patch|minor|major]` bumps the version, runs `just check`, records the release and tags it; `just publish` publishes the crates and creates the forge release. The tag starts `release.yml`, which builds the binaries for Linux and macOS (x86_64, aarch64) and Windows (x86_64), the .deb and .rpm and the Homebrew formula.
+Releases are cut locally from the branch `integration`: the state that passed every automated test and was validated. `main` may already be ahead of it.
+
+```sh
+git switch integration && git pull --ff-only
+just release --dry-run    # every step, nothing pushed or published
+just release minor        # or patch, major; a prerelease as a second word: just release minor rc1
+```
+
+`just release` tests nothing, because that state passed every test before it was validated. It commits joy's generated files (`.joy/`), writes the new version into the version files and refreshes the workspace's own entries in `Cargo.lock`, records the release with its tag, publishes the crates to crates.io, and pushes `integration` and the tag, then creates the release on the forge. Without items closed since the last release it releases nothing. It stops with one line when the checkout is not on `integration`, when `origin` has no `integration`, or when the local `integration` is behind `origin/integration`. The pushed tag starts `release.yml`, which builds the binaries for Linux and macOS (x86_64, aarch64) and Windows (x86_64), the .deb and .rpm and the Homebrew formula, and attaches them to the release. Secrets such as `CARGO_REGISTRY_TOKEN` come from the environment.
+
+**Dry run.** `just release --dry-run` takes the same steps, checks the crates with `cargo publish --dry-run`, and leaves out what cannot be taken back: pushes, uploads and the forge release. It starts from a clean checkout and puts it back as it found it.
+
+**After a failure** put the cause right and run `just release` again: a tagged commit is only published again, and crates already on crates.io are skipped.
+
+**Fixes and the way back to `main`.** A fix for something found during validation branches off `integration` and is merged into `main` with a merge commit, never squashed. After a release, `integration` is merged into `main` with a merge commit, so `main` holds every released commit. Every release draws a new version, a hotfix too.
+
+**Tests.** `just test-end-to-end release` runs `just release` against a local `origin`, with joy and cargo stood in: the refusals, a release, the dry run, and a failed publish finished by running it again. What only a real release shows: crates.io, the forge, and the build the tag starts.
 
 Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night when `main` moved (and on demand), and `.github/workflows/integration-build.yml` builds the commit the project's integration pins. Both keep the archives as artifacts of the run, one per platform (`jyn-nightly-<target>`, `jyn-integration-<target>`), for 90 days. Signed in to GitHub, download them from the Artifacts section of the run's page, or with `gh run download <run-id> -R joyint/jyn -n <name>`. Nothing is published.
 
