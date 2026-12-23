@@ -110,11 +110,30 @@ modules in `src/`; there are no component tests. End-to-end groups, in
 | `bats` | bats; drives the release build of `jyn` from a shell (a bats `--filter` narrows it) |
 | `install` | Linux, nfpm, dpkg-deb, rpm; builds and checks the .deb and .rpm |
 
+## Development workflow
+
+### Branching model
+
+`main` is always the newest state; every change arrives in it by pull request.
+
+A branch `integration` marks the commit that is currently being validated, together with the other Joyint products, before a release. The maintainers' tooling moves it; nobody commits on it, and it only moves forward.
+
+A fix for something found during validation branches off `integration` and goes by pull request into `main`, merged with a merge commit, never squashed, so the fix commit stays reachable from `integration`.
+
+### Release process
+
+Each test depth has its moment:
+
+- **While you work.** `just check` is the gate before every push.
+- **Pull request.** CI runs the same checks (format check, lint, `just test` and a build). The end-to-end tests never run on a pull request.
+- **Before validation.** The complete end-to-end chain (`just test-end-to-end`, groups `bats` and `install`) must be green before anything is handed on for validation by people, so validation never finds what an end-to-end test would have shown. Validation happens on the maintainers' integration environment, together with the other Joyint products.
+- **Nightly.** CI runs `just test-end-to-end` on `main` every night, so it answers whether a release would be possible right now.
+- **Release.** Only from a validated state. Jyn ships as crates, binaries and packages and is not deployed; how a release is cut is described under "CI/CD and Release" below.
+- **Hotfix (exception).** A precise fix into a validated, tested state may be released after `just check` alone.
+
 ## CI/CD and Release
 
 CI (`.github/workflows/ci.yaml`) runs format check, lint, `just test` and a build for every push to `main` and every pull request, and `just test-end-to-end` every night and on manual dispatch. The end-to-end tests never run on a pull request.
-
-The stages: `just check` before every push and in the pull request; the complete end-to-end chain green before validation (integration); then the release, which is only cut from a validated state; then production. Jyn ships as crates, binaries and packages and is not deployed; the road through integration to production is in the umbrella's `CONTRIBUTING.md` (section "Development workflow"). A hotfix, a precise fix into a validated, tested state, may be released after `just check` alone.
 
 Releases are cut locally: `just release [patch|minor|major]` bumps the version, runs `just check`, records the release and tags it; `just publish` publishes the crates and creates the forge release. The tag starts `release.yml`, which builds the binaries for Linux and macOS (x86_64, aarch64) and Windows (x86_64), the .deb and .rpm and the Homebrew formula.
 
@@ -170,4 +189,4 @@ The product backlog is managed with Joy (the `joy` CLI). Key conventions:
 
 ## Related
 
-Jyn is part of the [Joyint ecosystem](https://github.com/joyint). Shared decisions and cross-project conventions live in the Joyint umbrella project.
+Jyn is part of the [Joyint ecosystem](https://github.com/joyint). Shared decisions and cross-project conventions are kept by the maintainers.
