@@ -114,7 +114,7 @@ modules in `src/`; there are no component tests. End-to-end groups, in
 
 CI (`.github/workflows/ci.yaml`) runs format check, lint, `just test` and a build for every push to `main` and every pull request, and `just test-end-to-end` every night and on manual dispatch. The end-to-end tests never run on a pull request.
 
-The stages: `just check` before every push and in the pull request; the complete end-to-end chain green before validation (integration); then the release, which is only cut from a validated state; then production. Jyn ships as crates, binaries and packages and is not deployed; the road through integration to production is in the umbrella's `CONTRIBUTING.md` (section "From change to production"). A hotfix, a precise fix into a validated, tested state, may be released after `just check` alone.
+The stages: `just check` before every push and in the pull request; the complete end-to-end chain green before validation (integration); then the release, which is only cut from a validated state; then production. Jyn ships as crates, binaries and packages and is not deployed; the road through integration to production is in the umbrella's `CONTRIBUTING.md` (section "Development workflow"). A hotfix, a precise fix into a validated, tested state, may be released after `just check` alone.
 
 Releases are cut locally: `just release [patch|minor|major]` bumps the version, runs `just check`, records the release and tags it; `just publish` publishes the crates and creates the forge release. The tag starts `release.yml`, which builds the binaries for Linux and macOS (x86_64, aarch64) and Windows (x86_64), the .deb and .rpm and the Homebrew formula.
 
