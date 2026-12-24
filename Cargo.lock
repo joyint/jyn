@@ -926,7 +926,7 @@ dependencies = [
 
 [[package]]
 name = "joy-chat"
-version = "0.25.1"
+version = "0.25.2"
 dependencies = [
  "base64ct",
  "chrono",
@@ -946,7 +946,7 @@ dependencies = [
 
 [[package]]
 name = "joy-core"
-version = "0.25.1"
+version = "0.25.2"
 dependencies = [
  "anyhow",
  "base64ct",
@@ -1002,7 +1002,7 @@ dependencies = [
 
 [[package]]
 name = "joy-model"
-version = "0.25.1"
+version = "0.25.2"
 dependencies = [
  "serde",
 ]
@@ -1017,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "joy-process"
-version = "0.25.1"
+version = "0.25.2"
 dependencies = [
  "windows-sys 0.61.2",
 ]
@@ -1050,7 +1050,7 @@ dependencies = [
 
 [[package]]
 name = "jyn"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "anyhow",
  "jyn-cli",
@@ -1058,7 +1058,7 @@ dependencies = [
 
 [[package]]
 name = "jyn-cli"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1074,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "jyn-core"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "chrono",
  "joy-core",
