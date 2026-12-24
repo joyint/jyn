@@ -1,0 +1,11 @@
+version: v0.9.1
+date: 2026-12-24
+previous: v0.9.0
+contributors:
+- id: horst.schwarz@joydev.com
+  events: 2
+  items: 1
+items:
+  bugs:
+  - id: JYN-0014-71
+    title: 'macOS: the release archive ships without the Developer ID signature and without notarization'
