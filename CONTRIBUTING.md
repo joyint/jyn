@@ -137,7 +137,7 @@ CI (`.github/workflows/ci.yaml`) runs format check, lint, `just test` and a buil
 
 Releases are cut locally: `just release [patch|minor|major]` bumps the version, runs `just check`, records the release and tags it; `just publish` publishes the crates and creates the forge release. The tag starts `release.yml`, which builds the binaries for Linux and macOS (x86_64, aarch64) and Windows (x86_64), the .deb and .rpm and the Homebrew formula.
 
-Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night (and on demand) and replaces the archives of one rolling prerelease with the tag `nightly`. It is for a machine that needs the current state and cannot build it. No package manager offers a nightly: it is a prerelease and its tag carries no version; the workflow checks both after every run.
+Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night when `main` moved (and on demand), and `.github/workflows/integration-build.yml` builds the commit the project's integration pins. Both keep the archives as artifacts of the run, one per platform (`jyn-nightly-<target>`, `jyn-integration-<target>`), for 90 days. Signed in to GitHub, download them from the Artifacts section of the run's page, or with `gh run download <run-id> -R joyint/jyn -n <name>`. Nothing is published.
 
 ## Commit Messages
 
