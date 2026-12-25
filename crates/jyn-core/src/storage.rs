@@ -3,8 +3,8 @@
 
 //! Workspace storage for jyn.
 //!
-//! Jyn reuses joy-core's generic YAML primitives (`store::write_yaml`,
-//! `store::read_yaml`; tasks go through `read_task`) and ID helpers (`item_filename`, `title_hash_suffix`)
+//! Jyn reuses joy-core's `store::read_yaml` (tasks go through `read_task`)
+//! and ID helpers (`item_filename`, `title_hash_suffix`)
 //! to operate on `.jyn/` without duplicating IO logic or requiring changes
 //! to joy-core. See `docs/dev/Architecture.md`.
 
@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 
 use joy_core::items::title_hash_suffix;
 use joy_core::model::item::item_filename;
-use joy_core::store::write_yaml;
 
 use crate::error::JynError;
 use crate::model::Task;
@@ -87,7 +86,27 @@ pub fn save_task(root: &Path, task: &Task) -> Result<(), JynError> {
     ensure_items_dir(root)?;
     let filename = item_filename(&task.item.id, &task.item.title);
     let path = items_dir(root).join(filename);
-    write_yaml(&path, task)?;
+    write_yaml_atomic(&path, task)
+}
+
+/// Serialize to a temp file next to the target and rename it over the
+/// target, so a crash never leaves a truncated task file behind.
+fn write_yaml_atomic(path: &Path, task: &Task) -> Result<(), JynError> {
+    let yaml = serde_yaml_ng::to_string(task)
+        .map_err(|e| JynError::Other(format!("cannot serialize task: {e}")))?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.tmp"));
+    if let Err(e) = std::fs::write(&tmp, yaml).and_then(|()| std::fs::rename(&tmp, path)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(JynError::Other(format!(
+            "cannot write {}: {}",
+            path.display(),
+            e
+        )));
+    }
     Ok(())
 }
 
@@ -257,6 +276,38 @@ mod tests {
         save_task(dir.path(), &make_task("TODO-0001-AB", "Plain")).unwrap();
         let task = load_task(dir.path(), "TODO-0001-AB").unwrap();
         assert!(task.item.until.is_none() && task.item.from.is_none());
+    }
+
+    #[test]
+    fn save_task_leaves_no_temp_file() {
+        let dir = tempdir().unwrap();
+        save_task(dir.path(), &make_task("TODO-0001-AA", "Plain")).unwrap();
+        save_task(dir.path(), &make_task("TODO-0001-AA", "Plain")).unwrap();
+        let names: Vec<String> = std::fs::read_dir(items_dir(dir.path()))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        assert!(names.iter().all(|n| !n.ends_with(".tmp")), "{names:?}");
+        assert_eq!(
+            load_task(dir.path(), "TODO-0001-AA").unwrap().item.title,
+            "Plain"
+        );
+    }
+
+    #[test]
+    fn update_task_with_a_new_title_leaves_one_file() {
+        let dir = tempdir().unwrap();
+        let mut task = make_task("TODO-0001-AA", "Old title");
+        save_task(dir.path(), &task).unwrap();
+        task.item.title = "New title".into();
+        update_task(dir.path(), &task).unwrap();
+        let count = std::fs::read_dir(items_dir(dir.path())).unwrap().count();
+        assert_eq!(count, 1);
+        assert_eq!(
+            load_task(dir.path(), "TODO-0001-AA").unwrap().item.title,
+            "New title"
+        );
     }
 
     #[test]
