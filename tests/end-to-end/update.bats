@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# jyn update names the command that upgrades jyn where it was installed
-# and never replaces the binary. The release build under test sits in a
-# build tree, which no package manager owns.
+# A jyn the installer did not put in place is named its upgrade and never
+# replaced: the release build under test sits in a build tree. The jyn that
+# updates itself is tested in install/installer.sh.
 
 load setup
 

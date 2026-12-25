@@ -37,3 +37,6 @@ serde_yaml_ng = { workspace = true }
 terminal_size = "0.4"
 # Display width of a title, as joy-cli measures it (a byte cut panics on an umlaut).
 unicode-width = "0.2.0"
+# `jyn update` of a jyn the release's installer put in place. Its receipt
+# decides, so every package manager's jyn stays that manager's.
+axoupdater = { version = "0.10", features = ["blocking"] }

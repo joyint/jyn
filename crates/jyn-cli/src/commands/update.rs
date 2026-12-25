@@ -1,83 +1,170 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-//! `jyn update` -- name the command that upgrades jyn where it was
-//! installed. jyn never replaces its own binary.
+//! `jyn update` -- update jyn itself.
+//!
+//! Two ways and no third: a jyn the release's installer put in place
+//! updates itself through `axoupdater`, which runs the installer of the
+//! latest release; every other jyn belongs to what installed it, is never
+//! touched, and gets that upgrade command named.
 
 use anyhow::Result;
+use axoupdater::{AxoUpdater, AxoupdateResult};
 use clap::Args;
 
 use crate::color;
 
+/// The name the release's installer writes its receipt under and its
+/// assets carry: the Cargo package, not the binary.
+const PKG_NAME: &str = "jyn-cli";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Args)]
-pub struct UpdateArgs {}
+pub struct UpdateArgs {
+    /// Read-only check; exit 2 if an update is available.
+    #[arg(long)]
+    pub check: bool,
+}
 
-pub fn run(_args: UpdateArgs) -> Result<()> {
-    let (installed_by, upgrade) = binary_channel();
-    println!("{}", color::label("jyn update"));
-    println!(
-        "  {} {:<8} {}",
-        color::inactive("-"),
-        "binary",
-        color::inactive(&format!("jyn {CURRENT_VERSION}, {installed_by}"))
-    );
-    println!("             upgrade with: {upgrade}");
+pub fn run(args: UpdateArgs) -> Result<()> {
+    let title = if args.check {
+        "jyn update check"
+    } else {
+        "jyn update"
+    };
+    println!("{}", color::label(title));
+    let binary = if args.check {
+        check_binary()
+    } else {
+        update_binary()
+    };
+    print_binary_row(&binary);
+    if binary == Binary::Available {
+        std::process::exit(2);
+    }
     Ok(())
 }
 
-/// Where jyn came from and the command that upgrades it there, read from
-/// the binary's own path, what a package left on disk and the receipt of
-/// the shell installer. Anything else (a build tree, an archive unpacked
-/// by hand) gets the release page and the package managers.
-fn binary_channel() -> (&'static str, String) {
+/// What became of jyn itself.
+#[derive(Debug, PartialEq)]
+enum Binary {
+    /// Not the installer's: never touched, its upgrade command is named.
+    Foreign,
+    Current,
+    /// A newer release is there (`--check`).
+    Available,
+    /// Replaced by this version.
+    Updated(String),
+    /// The update or the check did not work out, and why.
+    Failed(String),
+}
+
+fn print_binary_row(binary: &Binary) {
+    let row = |mark: String, words: String| println!("  {mark} {:<8} {words}", "binary");
+    match binary {
+        Binary::Current => row(
+            color::success("ok"),
+            color::inactive(&format!("up to date ({CURRENT_VERSION})")),
+        ),
+        Binary::Available => row(
+            color::warning("!"),
+            color::warning(&format!("update available (current {CURRENT_VERSION})")),
+        ),
+        Binary::Updated(new) => row(
+            color::success("ok"),
+            color::success(&format!("updated {CURRENT_VERSION} -> {new}")),
+        ),
+        Binary::Failed(why) => {
+            row(
+                color::warning("!"),
+                color::warning(&format!("update failed: {why}")),
+            );
+            println!("             install it anew with: {}", install_command());
+        }
+        Binary::Foreign => {
+            let (installed_by, upgrade) = binary_channel();
+            row(
+                color::inactive("-"),
+                color::inactive(&format!("jyn {CURRENT_VERSION}, {installed_by}")),
+            );
+            println!("             upgrade with: {upgrade}");
+        }
+    }
+}
+
+/// The updater of this jyn, when the release's installer put it in place:
+/// its receipt is there and names the directory this very binary runs
+/// from. `None` for every other jyn; a package manager's binary is that
+/// manager's before any receipt counts.
+fn updater() -> Option<AxoUpdater> {
+    if package_manager().is_some() {
+        return None;
+    }
+    let mut updater = AxoUpdater::new_for(PKG_NAME);
+    updater.load_receipt().ok()?;
+    updater
+        .check_receipt_is_for_this_executable()
+        .unwrap_or(false)
+        .then_some(updater)
+}
+
+/// Whether a newer release is there, for a jyn that updates itself.
+fn check_binary() -> Binary {
+    match updater() {
+        Some(mut updater) => checked(updater.is_update_needed_sync()),
+        None => Binary::Foreign,
+    }
+}
+
+fn checked(needed: AxoupdateResult<bool>) -> Binary {
+    match needed {
+        Ok(true) => Binary::Available,
+        Ok(false) => Binary::Current,
+        Err(e) => Binary::Failed(e.to_string()),
+    }
+}
+
+/// Update a jyn that updates itself.
+fn update_binary() -> Binary {
+    let Some(mut updater) = updater() else {
+        return Binary::Foreign;
+    };
+    match updater.run_sync() {
+        Ok(Some(done)) => Binary::Updated(done.new_version.to_string()),
+        Ok(None) => Binary::Current,
+        Err(e) => Binary::Failed(e.to_string()),
+    }
+}
+
+/// The package manager this binary belongs to, read from the binary's own
+/// path and what a package left on disk.
+fn package_manager() -> Option<(&'static str, String)> {
     // The binary itself, not a link to it: Homebrew links
     // /usr/local/bin/jyn into its Cellar on Intel Macs, and
     // /usr/local/bin alone says nothing about who put it there.
-    let exe = std::env::current_exe()
+    let path = std::env::current_exe()
         .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
-        .ok();
-    let path = exe
-        .as_deref()
         .map(|p| p.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    manager_by_path(&path)
-        .or_else(|| system_package(&path, |file| file.exists()))
-        .or_else(|| {
-            let exe = exe.as_deref()?;
-            let receipt = std::fs::read_to_string(installer_receipt_path()?).ok()?;
-            shell_installer(exe, &receipt)
-        })
-        .unwrap_or(("no package manager", elsewhere()))
+    manager_by_path(&path).or_else(|| system_package(&path, |file| file.exists()))
 }
 
-/// The upgrade of a jyn the shell installer put in place: the installer
-/// again, in the form the website gives it.
-const INSTALLER_UPGRADE: &str = "curl -fsSL get.joyint.com/jyn | sh";
-
-/// Where the shell installer of the release (jyn-cli-installer.sh, made
-/// by cargo-dist) leaves its receipt: in `$XDG_CONFIG_HOME/jyn-cli`, or
-/// `~/.config/jyn-cli` without it, as the installer reads the variable.
-fn installer_receipt_path() -> Option<std::path::PathBuf> {
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|dir| !dir.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".config"))
-        })?;
-    Some(config.join("jyn-cli").join("jyn-cli-receipt.json"))
+/// Where a jyn that does not update itself came from and the command that
+/// upgrades it there. Anything no package manager put there (a build tree,
+/// an archive unpacked by hand) gets the release page and the managers.
+fn binary_channel() -> (&'static str, String) {
+    package_manager().unwrap_or(("no package manager", elsewhere()))
 }
 
-/// The shell installer's channel when its `receipt` names the directory
-/// the binary `exe` (canonical) runs from. A receipt alone is not enough:
-/// jyn can have been installed there once and run from elsewhere now.
-fn shell_installer(exe: &std::path::Path, receipt: &str) -> Option<(&'static str, String)> {
-    let receipt: serde_json::Value = serde_json::from_str(receipt).ok()?;
-    let prefix = std::path::PathBuf::from(receipt.get("install_prefix")?.as_str()?);
-    let prefix = std::fs::canonicalize(&prefix).unwrap_or(prefix);
-    (exe.parent() == Some(prefix.as_path()))
-        .then(|| ("the shell installer", INSTALLER_UPGRADE.to_string()))
+/// The command that installs jyn anew where the installer had put it, in
+/// the form the website gives it. The PowerShell installer is offered
+/// nowhere, so on Windows this is winget.
+fn install_command() -> &'static str {
+    if cfg!(windows) {
+        "winget install -s winget joyint.jyn"
+    } else {
+        "curl -fsSL get.joyint.com/jyn | sh"
+    }
 }
 
 /// The upgrade of a jyn no package manager knows.
@@ -231,35 +318,12 @@ mod tests {
         assert_eq!(manager_by_path(r"c:\tools\jyn.exe"), None);
     }
 
+    /// A check that failed is a failure and never "up to date".
     #[test]
-    fn a_shell_installer_install_is_told_to_run_the_installer_again() {
-        let receipt = r#"{"binaries":["jyn"],"install_prefix":"/home/someone/.local/bin","provider":{"source":"cargo-dist","version":"0.31.0"},"source":{"app_name":"jyn-cli","name":"jyn","owner":"joyint","release_type":"github"},"version":"0.9.2"}"#;
-        assert_eq!(
-            shell_installer(
-                std::path::Path::new("/home/someone/.local/bin/jyn"),
-                receipt
-            ),
-            Some((
-                "the shell installer",
-                "curl -fsSL get.joyint.com/jyn | sh".to_string()
-            ))
-        );
-        // a jyn run from elsewhere than the receipt names, and receipts
-        // that name no directory
-        assert_eq!(
-            shell_installer(std::path::Path::new("/usr/local/bin/jyn"), receipt),
-            None
-        );
-        assert_eq!(
-            shell_installer(std::path::Path::new("/home/someone/.local/bin/jyn"), "{}"),
-            None
-        );
-        assert_eq!(
-            shell_installer(
-                std::path::Path::new("/home/someone/.local/bin/jyn"),
-                "not json"
-            ),
-            None
-        );
+    fn a_check_that_failed_is_not_up_to_date() {
+        assert_eq!(checked(Ok(false)), Binary::Current);
+        assert_eq!(checked(Ok(true)), Binary::Available);
+        let failed = checked(Err(axoupdater::AxoupdateError::NoInstallerForPackage {}));
+        assert!(matches!(failed, Binary::Failed(_)), "{failed:?}");
     }
 }

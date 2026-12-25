@@ -82,7 +82,9 @@ _test-end-to-end:
         bats ${1:+--filter "$1"} tests/end-to-end/*.bats
     fi
     if [ "$group" = all ] || [ "$group" = install ]; then
-        # on Linux the .deb and .rpm the release builds
+        # the installer and `jyn update`, and on Linux the .deb and .rpm
+        # the release builds
+        tests/end-to-end/install/installer.sh
         if [ "$(uname -s)" = Linux ]; then
             tests/end-to-end/install/packages.sh
         fi

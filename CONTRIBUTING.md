@@ -150,7 +150,7 @@ Releases are cut from the branch `integration`: the state that passed every auto
 
 **Tests.** `just test-end-to-end release` runs `just release` against a local `origin` with joy and cargo stood in. Only a real release shows crates.io, the forge and the tag build.
 
-Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night when `main` moved (and on demand), and `.github/workflows/integration-build.yml` builds the commit the project's integration pins. Both keep the archives as artifacts of the run, one per platform (`jyn-nightly-<target>`, `jyn-integration-<target>`), for 90 days. Signed in to GitHub, download them from the Artifacts section of the run's page, or with `gh run download <run-id> -R joyint/jyn -n <name>`. Nothing is published.
+Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night when `main` moved (and on demand), and `.github/workflows/integration-build.yml` builds the commit the project's integration pins. Both keep the archives as artifacts of the run, one per platform (`jyn-nightly-<target>`, `jyn-integration-<target>`), for 90 days. Signed in to GitHub, download them from the Artifacts section of the run's page, or with `gh run download <run-id> -R joyint/jyn -n <name>`. The integration build also carries the installers of a release, `jyn-integration-installers`: both scripts and the .msi. Nothing is published.
 
 ## Commit Messages
 

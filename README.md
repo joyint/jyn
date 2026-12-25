@@ -75,7 +75,7 @@ yay -S joyint-jyn-bin
 
 Everywhere else: the archive for your system from the [release page](https://github.com/joyint/jyn/releases/latest).
 
-jyn is upgraded by what installed it; `jyn update` names the command.
+Installed with the installer, jyn updates itself: `jyn update`. Every other jyn is upgraded by what installed it, and `jyn update` names the command.
 
 From source:
 
