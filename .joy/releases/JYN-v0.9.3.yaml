@@ -1,0 +1,11 @@
+version: v0.9.3
+date: 2026-12-25
+previous: v0.9.2
+contributors:
+- id: horst.schwarz@joydev.com
+  events: 3
+  items: 1
+items:
+  tasks:
+  - id: JYN-0016-E3
+    title: Releases carry the shell installer and a signed MSI
