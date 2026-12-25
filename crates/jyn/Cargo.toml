@@ -1,6 +1,6 @@
 [package]
 name = "jyn"
-version = "0.9.2"
+version = "0.9.3"
 edition = "2021"
 license = "MIT"
 description = "Personal task manager - plain YAML files, CLI-first"
@@ -13,7 +13,7 @@ name = "jyn"
 path = "src/main.rs"
 
 [dependencies]
-jyn-cli = { version = "0.9.2", path = "../jyn-cli" }
+jyn-cli = { version = "0.9.3", path = "../jyn-cli" }
 anyhow = { workspace = true }
 
 # Exclude this alias crate from cargo-dist. Both jyn-cli (real crate)
