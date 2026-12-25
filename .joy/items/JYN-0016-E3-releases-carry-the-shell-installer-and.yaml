@@ -1,0 +1,12 @@
+id: JYN-0016-E3
+title: Releases carry the shell installer and a signed MSI
+type: task
+status: closed
+priority: medium
+capabilities:
+- implement
+created_by: horst.schwarz@joydev.com
+created: 2026-12-25T02:59:35.949892623Z
+updated: 2026-12-25T02:59:35.949892623Z
+updated_by: horst.schwarz@joydev.com
+description: dist builds jyn-cli-installer.sh (into ~/.local/bin) and jyn-cli-x86_64-pc-windows-msvc.msi; release.yml signs the MSI and checks the signature. Same as JOY-0307-9E in joy.
