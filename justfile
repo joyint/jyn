@@ -449,6 +449,13 @@ publish *ARGS:
     fi
     joy release publish
 
+# Publish the .deb and .rpm of the released <version> (with or without the
+# v) to packages.joyint.com/jyn, with the signed lists apt and dnf read. The
+# release's publish-packages job runs it; packaging/linux/publish.sh names
+# the environment it needs.
+publish-packages version:
+    "{{source_directory()}}/packaging/linux/publish.sh" "{{version}}"
+
 # Push the AUR package joyint-jyn-bin for the published release <version>
 # (with or without the v): the template in packaging/aur takes the
 # release's checksums, is test-built and goes to the AUR with its
