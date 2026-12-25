@@ -43,6 +43,14 @@ Jyn captures a todo in one command and keeps it as a plain YAML file in `.jyn/`,
 
 ## Install
 
+macOS and Linux (installer):
+
+```sh
+curl -fsSL get.joyint.com/jyn | sh
+```
+
+The installer of the latest release puts `jyn` into `~/.local/bin` and adds that directory to your PATH in the shell profile (no administrator rights).
+
 macOS and Linux (Homebrew):
 
 ```sh
@@ -54,6 +62,8 @@ Windows (winget):
 ```powershell
 winget install -s winget joyint.jyn
 ```
+
+Windows (installer): `jyn-cli-x86_64-pc-windows-msvc.msi` from the [release page](https://github.com/joyint/jyn/releases/latest).
 
 Debian, Ubuntu (.deb) and Fedora, openSUSE (.rpm): the package `joyint-jyn` from the [release page](https://github.com/joyint/jyn/releases/latest).
 

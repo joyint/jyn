@@ -3,6 +3,7 @@ name = "jyn-cli"
 version = "0.9.2"
 edition = "2021"
 license = "MIT"
+authors = ["Joydev GmbH"]
 description = "Personal task manager - plain YAML files, CLI-first"
 repository = "https://github.com/joyint/jyn"
 homepage = "https://joyint.com/en/jyn"
@@ -13,6 +14,12 @@ default-run = "jyn"
 # `brew install joyint/tap/jyn`.
 [package.metadata.dist]
 formula = "jyn"
+
+[package.metadata.wix]
+upgrade-guid = "1715CB6B-69CE-4D56-8928-5588BDAB9711"
+path-guid = "592EB00A-FF33-43BF-9F2F-B7CFC4BC134E"
+license = false
+eula = false
 
 [[bin]]
 name = "jyn"
