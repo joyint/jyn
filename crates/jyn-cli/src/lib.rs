@@ -1278,32 +1278,32 @@ fn run_close(root: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Parse the occurrence part of `SERIES@...`. The datetime form is read as
+/// UTC, because the address that `jyn ls --closed` prints is written in UTC.
+fn parse_occurrence(id: &str, occ_str: &str) -> Result<When> {
+    if occ_str.contains('T') {
+        let ndt = chrono::NaiveDateTime::parse_from_str(occ_str, "%Y-%m-%dT%H:%M")
+            .or_else(|_| chrono::NaiveDateTime::parse_from_str(occ_str, "%Y-%m-%dT%H:%M:%S"))
+            .map_err(|_| {
+                anyhow::anyhow!(
+                    "invalid occurrence datetime in '{id}': expected SERIES@YYYY-MM-DDTHH:MM"
+                )
+            })?;
+        Ok(When::DateTime(ndt.and_utc()))
+    } else {
+        let d = chrono::NaiveDate::parse_from_str(occ_str, "%Y-%m-%d").map_err(|_| {
+            anyhow::anyhow!("invalid occurrence in '{id}': expected SERIES@YYYY-MM-DD")
+        })?;
+        Ok(When::Date(d))
+    }
+}
+
 fn run_reopen(root: &Path, id: &str) -> Result<()> {
     // Occurrence form `SERIES@YYYY-MM-DD` or `SERIES@YYYY-MM-DDTHH:MM`:
     // reopen one completed occurrence of a recurring series rather than
     // the series itself. See JOT-000A / JYN-000C-B5.
     if let Some((series, occ_str)) = id.split_once('@') {
-        use chrono::TimeZone;
-        let occ = if occ_str.contains('T') {
-            let ndt = chrono::NaiveDateTime::parse_from_str(occ_str, "%Y-%m-%dT%H:%M")
-                .or_else(|_| chrono::NaiveDateTime::parse_from_str(occ_str, "%Y-%m-%dT%H:%M:%S"))
-                .map_err(|_| {
-                    anyhow::anyhow!(
-                        "invalid occurrence datetime in '{id}': expected SERIES@YYYY-MM-DDTHH:MM"
-                    )
-                })?;
-            let utc = chrono::Local
-                .from_local_datetime(&ndt)
-                .single()
-                .ok_or_else(|| anyhow::anyhow!("ambiguous local time in '{id}'"))?
-                .with_timezone(&chrono::Utc);
-            When::DateTime(utc)
-        } else {
-            let d = chrono::NaiveDate::parse_from_str(occ_str, "%Y-%m-%d").map_err(|_| {
-                anyhow::anyhow!("invalid occurrence in '{id}': expected SERIES@YYYY-MM-DD")
-            })?;
-            When::Date(d)
-        };
+        let occ = parse_occurrence(id, occ_str)?;
         let mut task = storage::load_task(root, series).context("loading task")?;
         let now = chrono::Utc::now();
         if !task.reopen_occurrence(occ, now) {
@@ -1661,5 +1661,31 @@ mod until_tests {
         assert_eq!(truncate_title("ab😀😀😀", 6), "ab...");
         // what fits stays as it is
         assert_eq!(truncate_title("Übersicht", 9), "Übersicht");
+    }
+}
+
+#[cfg(test)]
+mod occurrence_tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn datetime_occurrence_is_read_as_utc() {
+        let when = parse_occurrence("S@2026-04-13T14:00", "2026-04-13T14:00").unwrap();
+        let expected = chrono::Utc.with_ymd_and_hms(2026, 4, 13, 14, 0, 0).unwrap();
+        assert_eq!(when, When::DateTime(expected));
+    }
+
+    #[test]
+    fn date_occurrence_stays_a_date() {
+        let when = parse_occurrence("S@2026-04-13", "2026-04-13").unwrap();
+        let d = chrono::NaiveDate::from_ymd_opt(2026, 4, 13).unwrap();
+        assert_eq!(when, When::Date(d));
+    }
+
+    #[test]
+    fn bad_occurrence_is_an_error() {
+        assert!(parse_occurrence("S@x", "x").is_err());
+        assert!(parse_occurrence("S@xTy", "xTy").is_err());
     }
 }

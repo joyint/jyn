@@ -41,7 +41,9 @@ fn parse_phrase(input: &str) -> Result<String, RecurrenceError> {
     if trimmed.is_empty() {
         return Err(err(input, "empty recurrence"));
     }
-    let lower_full = trimmed.to_lowercase();
+    // ASCII lowercase keeps byte offsets equal to `trimmed`, so an index found
+    // in `lower_full` is safe to slice `trimmed` with.
+    let lower_full = trimmed.to_ascii_lowercase();
     // Power-user fallback: raw RRULE body, or an `RRULE:...` content line.
     if lower_full.starts_with("freq=") {
         return Ok(trimmed.to_string());
@@ -301,6 +303,18 @@ mod tests {
             next_occurrence("FREQ=DAILY;COUNT=1", anchor, anchor).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn parse_input_does_not_panic_on_chars_that_change_length_when_lowercased() {
+        // 'İ' is 2 bytes and lowercases to 3, which shifted the ' for ' index.
+        assert!(parse_input("İİ for 3").is_err());
+        assert!(parse_input("İ weekly for 3").is_err());
+    }
+
+    #[test]
+    fn parse_input_weekly_for_count() {
+        assert_eq!(parse_input("weekly for 3").unwrap(), "FREQ=WEEKLY;COUNT=3");
     }
 
     #[test]
