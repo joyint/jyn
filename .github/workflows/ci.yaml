@@ -195,14 +195,19 @@ jobs:
   # The end-to-end tests against the release build (`just
   # test-end-to-end`): nightly and on demand, never on a pull request.
   end-to-end:
-    name: End-to-end (${{ matrix.os }})
+    name: End-to-end (${{ matrix.group }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
+        group: [bats, install]
         os: [ubuntu-latest, macos-latest, windows-latest]
+        # `just release` is a tool of the people who release, on Linux
+        include:
+          - group: release
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -226,7 +231,8 @@ jobs:
       - uses: extractions/setup-just@v3
       # bats-core from its own release on every system: Ubuntu's package is
       # older and Windows has none.
-      - name: Install bats
+      - if: matrix.group != 'install'
+        name: Install bats
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
@@ -237,7 +243,7 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
       # nfpm (the release's version, checked against its checksums) and rpm
       # for the package check of the install group.
-      - if: runner.os == 'Linux'
+      - if: matrix.group == 'install' && runner.os == 'Linux'
         name: Install nfpm and rpm
         env:
           NFPM: v2.49.2
@@ -249,7 +255,7 @@ jobs:
           curl -fsSL "$base/checksums.txt" | grep " $tarball\$" | sha256sum -c -
           tar -xzf "$tarball" nfpm
           sudo install -m 0755 nfpm /usr/local/bin/nfpm
-      - run: just test-end-to-end
+      - run: just test-end-to-end ${{ matrix.group }}
         working-directory: jyn
         env:
           # lifts the GitHub API's rate limit for the winget check
