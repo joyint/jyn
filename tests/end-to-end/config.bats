@@ -128,6 +128,7 @@ teardown() {
 }
 
 @test "fortune opt-out: no fortune appears on stderr after set false" {
+    command -v script >/dev/null || skip "no script(1) on Windows, so no terminal to run in"
     jyn config set --global output.fortune false >/dev/null
     # Force a TTY by faking via script(1) so fortune's is_terminal check passes.
     # Run many times so a 20% probability would almost certainly surface at

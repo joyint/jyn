@@ -152,12 +152,20 @@ jobs:
       - run: cargo build --workspace
         working-directory: jyn
 
-  # The end-to-end tests against the release build (`just
-  # test-end-to-end`): nightly and on demand, never on a pull request.
-  end-to-end:
-    name: End-to-end
-    runs-on: ubuntu-latest
+  # The unit and component tests on every system jyn ships for: nightly
+  # and on demand. A push tests Linux (job test).
+  # macOS is the Intel runner here and in the end-to-end jobs: GitHub's
+  # arm64 pool left jobs without a runner until it cancelled them, as it
+  # did with the builds (dist-workspace.toml).
+  test-nightly:
+    name: Test (nightly, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -179,19 +187,79 @@ jobs:
         with:
           workspaces: jyn
       - uses: extractions/setup-just@v3
-      # bats for the bats group; nfpm (the release's version, checked
-      # against its checksums) and rpm for the package check of the
-      # install group.
-      - name: Install bats, nfpm and rpm
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.152
+      - run: just test-units --no-fail-fast
+        working-directory: jyn
+      - run: just test-components
+        working-directory: jyn
+
+  # The end-to-end tests against the release build (`just
+  # test-end-to-end`): nightly and on demand, never on a pull request.
+  end-to-end:
+    name: End-to-end (${{ matrix.group }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [bats, install]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        # `just release` is a tool of the people who release, on Linux
+        include:
+          - group: release
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: jyn
+      - uses: actions/checkout@v4
+        with:
+          repository: joyint/joy
+          ref: main
+          path: joy
+          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
+      - uses: actions/checkout@v4
+        with:
+          repository: joyint/crypt
+          ref: main
+          path: crypt
+          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: jyn
+      - uses: extractions/setup-just@v3
+      # bats-core from its own release on every system: Ubuntu's package is
+      # older and Windows has none.
+      - if: matrix.group != 'install'
+        name: Install bats
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/bats-core/bats-core/archive/refs/tags/v1.11.0.tar.gz | tar xz
+          bats-core-1.11.0/install.sh "$HOME/.bats"
+          bin="$HOME/.bats/bin"
+          if command -v cygpath >/dev/null; then bin=$(cygpath -w "$bin"); fi
+          echo "$bin" >> "$GITHUB_PATH"
+      # nfpm (the release's version, checked against its checksums) and rpm
+      # for the package check of the install group.
+      - if: matrix.group == 'install' && runner.os == 'Linux'
+        name: Install nfpm and rpm
         env:
           NFPM: v2.49.2
         run: |
-          sudo apt-get update && sudo apt-get install -y bats rpm
+          sudo apt-get update && sudo apt-get install -y rpm
           base="https://github.com/goreleaser/nfpm/releases/download/$NFPM"
           tarball="nfpm_${NFPM#v}_Linux_x86_64.tar.gz"
           curl -fsSLO "$base/$tarball"
           curl -fsSL "$base/checksums.txt" | grep " $tarball\$" | sha256sum -c -
           tar -xzf "$tarball" nfpm
           sudo install -m 0755 nfpm /usr/local/bin/nfpm
-      - run: just test-end-to-end
+      - run: just test-end-to-end ${{ matrix.group }}
         working-directory: jyn
+        env:
+          # lifts the GitHub API's rate limit for the winget check
+          GITHUB_TOKEN: ${{ github.token }}

@@ -82,11 +82,13 @@ _test-end-to-end:
         bats ${1:+--filter "$1"} tests/end-to-end/*.bats
     fi
     if [ "$group" = all ] || [ "$group" = install ]; then
-        # the installer and `jyn update`, and on Linux the .deb and .rpm
-        # the release builds
-        tests/end-to-end/install/installer.sh
-        if [ "$(uname -s)" = Linux ]; then
-            tests/end-to-end/install/packages.sh
+        # winget on Windows, the installer and `jyn update` elsewhere, and
+        # on Linux the .deb and .rpm the release builds
+        if [ "${OS:-}" = Windows_NT ]; then
+            tests/end-to-end/install/winget.sh
+        else
+            tests/end-to-end/install/installer.sh
+            [ "$(uname -s)" != Linux ] || tests/end-to-end/install/packages.sh
         fi
     fi
 

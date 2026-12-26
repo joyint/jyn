@@ -820,23 +820,23 @@ YAML
     # Matches joy's rewrite_trailing_help behavior. JYN-0012-8E.
     run jyn help
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Usage: jyn"* ]]
+    [[ "${output//jyn.exe/jyn}" == *"Usage: jyn"* ]]
 
     run jyn ls help
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Usage: jyn ls"* ]]
+    [[ "${output//jyn.exe/jyn}" == *"Usage: jyn ls"* ]]
 
     run jyn add help
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Usage: jyn add"* ]]
+    [[ "${output//jyn.exe/jyn}" == *"Usage: jyn add"* ]]
 
     run jyn config help
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Usage: jyn config"* ]]
+    [[ "${output//jyn.exe/jyn}" == *"Usage: jyn config"* ]]
 
     run jyn config set help
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Usage: jyn config set"* ]]
+    [[ "${output//jyn.exe/jyn}" == *"Usage: jyn config set"* ]]
 }
 
 @test "'--' escape hatch still lets a task be titled 'help'" {

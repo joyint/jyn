@@ -108,7 +108,8 @@ modules in `src/`; there are no component tests. End-to-end groups, in
 | Group | Needs |
 |---|---|
 | `bats` | bats; drives the release build of `jyn` from a shell (a bats `--filter` narrows it) |
-| `install` | Linux, nfpm, dpkg-deb, rpm; builds and checks the .deb and .rpm |
+| `install` | installs jyn as a customer does. Windows: winget. Elsewhere: the installer script, fresh and as `jyn update`, against a local release; on Linux also nfpm, dpkg-deb, rpm (builds and checks the .deb and .rpm) |
+| `release` | bats; `just release` against a local `origin`, joy and cargo stood in |
 
 ## Development workflow
 
@@ -127,7 +128,7 @@ Each test depth has its moment:
 - **While you work.** `just check` is the gate before every push.
 - **Pull request.** CI runs the same checks (format check, lint, `just test` and a build). The end-to-end tests never run on a pull request.
 - **Before validation.** The complete end-to-end chain (`just test-end-to-end`, groups `bats` and `install`) must be green before anything is handed on for validation by people, so validation never finds what an end-to-end test would have shown. Validation happens on the maintainers' integration environment, together with the other Joyint products.
-- **Nightly.** CI runs `just test-end-to-end` on `main` every night, so it answers whether a release would be possible right now.
+- **Nightly.** On GitHub's runners CI runs every test on Linux, macOS and Windows on `main` every night: the unit tests and the end-to-end groups `bats` and `install`; the group `release` runs on Linux. So it answers whether a release would be possible right now on every system jyn ships for. A case that cannot run on a system says so with a skip that names the reason.
 - **Release.** Only from a validated state. Jyn ships as crates, binaries and packages and is not deployed; how a release is cut is described under "CI/CD and Release" below.
 - **Hotfix (exception).** A precise fix into a validated, tested state may be released after `just check` alone.
 
