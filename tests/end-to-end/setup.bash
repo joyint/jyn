@@ -49,3 +49,6 @@ line_before() {
     awk -v word="$1" -v line="$2" '!done && index($0, word) == 1 { print line; done = 1 } { print }' "$3" > "$3.new"
     mv "$3.new" "$3"
 }
+
+# Whether this is Windows, where the tests run in Git Bash.
+on_windows() { [ "${OS:-}" = Windows_NT ]; }

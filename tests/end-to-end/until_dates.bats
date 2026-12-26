@@ -61,6 +61,7 @@ load setup
         [[ "$output" == *"Until:"*"2026-12-01"* ]]
         [[ "$output" != *"23:59"* ]]
     done
+    on_windows && skip "Windows keeps the zone in its settings, TZ does not change it"
     # a time typed is that local time
     TZ=JST-9 jyn add "Timed" --until "2026-12-01 10:30" >/dev/null
     FILE=$(find .jyn/items -name "*timed.yaml" | head -1)
