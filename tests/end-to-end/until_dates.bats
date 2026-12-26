@@ -18,7 +18,7 @@ load setup
 @test "a task file from before says due and reads as until" {
     jyn add "Old one" --until 2026-07-15 >/dev/null
     FILE=$(find .jyn/items -name "*.yaml" | head -1)
-    sed -i 's/^until:/due:/' "$FILE"
+    sed_inplace 's/^until:/due:/' "$FILE"
     grep -q "^due: 2026-07-15" "$FILE"
     run jyn ls
     [ "$status" -eq 0 ]
@@ -34,7 +34,7 @@ load setup
 @test "the older due_date reads as until too" {
     jyn add "Older one" --until 2026-07-15 >/dev/null
     FILE=$(find .jyn/items -name "*.yaml" | head -1)
-    sed -i 's/^until:/due_date:/' "$FILE"
+    sed_inplace 's/^until:/due_date:/' "$FILE"
     run jyn ls --until 2026-07-15
     [[ "$output" == *"Older one"* ]]
 }
@@ -43,9 +43,9 @@ load setup
     jyn add "Late" --until yesterday >/dev/null
     jyn add "Later" --until=-3d >/dev/null
     FILE=$(find .jyn/items -name "*late.yaml" | head -1)
-    grep -q "^until: $(date -d yesterday +%Y-%m-%d)" "$FILE"
+    grep -q "^until: $(day_from_today -1)" "$FILE"
     FILE=$(find .jyn/items -name "*later.yaml" | head -1)
-    grep -q "^until: $(date -d '-3 days' +%Y-%m-%d)" "$FILE"
+    grep -q "^until: $(day_from_today -3)" "$FILE"
     run jyn add "Bad" --until soonish
     [ "$status" -ne 0 ]
 }
@@ -72,7 +72,7 @@ load setup
 @test "a task from before with a date and no time is the whole local day" {
     jyn add "Old date" >/dev/null
     FILE=$(find .jyn/items -name "*.yaml" | head -1)
-    sed -i 's/^created:/due: 2026-12-01\ncreated:/' "$FILE"
+    line_before "created:" "due: 2026-12-01" "$FILE"
     TZ=PST8 run jyn ls --until 2026-12-01
     [[ "$output" == *"Old date"* ]]
     TZ=JST-9 run jyn ls --until 2026-12-01

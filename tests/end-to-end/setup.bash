@@ -22,3 +22,30 @@ teardown() {
     rm -rf "$TEST_DIR"
 }
 export TZ=UTC
+
+# The local day N days from today, as YYYY-MM-DD: BSD date (macOS) counts
+# with -v, GNU date (Linux, Git Bash) with -d.
+day_from_today() {
+    if date -v+0d >/dev/null 2>&1; then
+        date -v"$(printf '%+d' "$1")d" +%Y-%m-%d
+    else
+        date -d "$1 days" +%Y-%m-%d
+    fi
+}
+
+# In-place sed that BSD (macOS) and GNU both accept.
+sed_inplace() {
+    local expr="$1" f
+    shift
+    for f in "$@"; do
+        sed -i.bak "$expr" "$f"
+        rm -f "$f.bak"
+    done
+}
+
+# Put a line before the first one that starts with a word: sed's \n in a
+# replacement is GNU only. Args: <word> <line> <file>.
+line_before() {
+    awk -v word="$1" -v line="$2" '!done && index($0, word) == 1 { print line; done = 1 } { print }' "$3" > "$3.new"
+    mv "$3.new" "$3"
+}
