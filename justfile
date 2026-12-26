@@ -133,6 +133,57 @@ check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V
 [private]
 _check: sync-tutorial fmt-check lint test
 
+# Run a recipe as an invented person, never as the one signed in here
+[private]
+_clean-env recipe:
+    #!/usr/bin/env bash
+    # No test sees the data of the person at this machine: not their home,
+    # accounts, tokens, keys or settings. This recipe is byte for byte the
+    # same in every Joyint justfile, keep the copies identical. The environment starts empty and gets a home of its
+    # own; what comes along is named below: the tools a build needs, and
+    # what the run itself was given (JOYINT_*). The invented person is
+    # signed in to the forges with tokens that are none, so a test that
+    # reaches a real forge is refused there and goes red. --no-dotenv: an
+    # .env holds release credentials.
+    set -euo pipefail
+    if [ -n "${JOYINT_CLEAN_ENV:-}" ]; then exec "{{just_executable()}}" --no-dotenv "{{recipe}}"; fi
+    home=$(mktemp -d)
+    trap 'rm -rf "$home"' EXIT
+    mkdir -p "$home/.config/gh" "$home/.config/glab-cli" "$home/.config/tea"
+    printf '[user]\n\tname = Test Person\n\temail = person@example.test\n[init]\n\tdefaultBranch = main\n' > "$home/.gitconfig"
+    printf 'github.com:\n    user: nobody\n    oauth_token: gho_not-a-token\n    git_protocol: https\n' > "$home/.config/gh/hosts.yml"
+    printf 'hosts:\n    gitlab.com:\n        user: nobody\n        token: glpat-not-a-token\n' > "$home/.config/glab-cli/config.yml"
+    printf 'logins:\n- name: codeberg\n  url: https://codeberg.org\n  user: nobody\n  token: not-a-token\n' > "$home/.config/tea/config.yml"
+    cargo="${CARGO_HOME:-$HOME/.cargo}" rustup="${RUSTUP_HOME:-$HOME/.rustup}"
+    # The PATH in its own order, without what lies in the person's home,
+    # except where a tool of the build lies. The shell of this recipe comes
+    # first: Windows has a bash of its own (WSL).
+    tools=:
+    for tool in cargo cargo-nextest cargo-llvm-cov just node yarn bats python3 nfpm dist winget; do
+        tool=$(command -v "$tool") && tools+="$(dirname "$tool"):"
+    done
+    path="$(dirname "$BASH")"
+    IFS=: read -ra dirs <<< "$PATH"
+    for dir in "${dirs[@]}"; do
+        case "$dir" in "$HOME"|"$HOME"/*) [[ "$tools" == *":$dir:"* ]] || continue ;; esac
+        path+=":$dir"
+    done
+    env=(HOME="$home" PATH="$path" CARGO_HOME="$cargo" RUSTUP_HOME="$rustup" JOYINT_CLEAN_ENV=1
+        PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}")
+    if [ "${OS:-}" = Windows_NT ]; then
+        own=$(cygpath -w "$home")
+        mkdir -p "$home/AppData/Local" "$home/AppData/Roaming"
+        env+=(USERPROFILE="$own" LOCALAPPDATA="$own\AppData\Local" APPDATA="$own\AppData\Roaming")
+    fi
+    while IFS= read -r -d '' var; do
+        case "${var%%=*}" in
+            TERM|COLORTERM|NO_COLOR|LANG|LC_*|TZ|TMPDIR|TMP|TEMP|CI|JOYINT_*|JOY_BIN|PLAYWRIGHT_MODULE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY) env+=("$var") ;;
+            CARGO_TERM_COLOR|CARGO_INCREMENTAL|CARGO_TARGET_DIR|CARGO_BUILD_*|RUSTFLAGS|RUSTC_WRAPPER|SCCACHE_*|RUNNER_TEMP|RUNNER_TOOL_CACHE|GITHUB_ACTIONS) env+=("$var") ;;
+            OS|SYSTEMROOT|SystemRoot|SYSTEMDRIVE|SystemDrive|WINDIR|windir|COMSPEC|ComSpec|PATHEXT|PROCESSOR_*|NUMBER_OF_PROCESSORS|Program*|PROGRAM*|CommonProgram*|COMMONPROGRAM*|MSYS*|MINGW*) env+=("$var") ;;
+        esac
+    done < <(env -0)
+    env -i "${env[@]}" "{{just_executable()}}" --no-dotenv "{{recipe}}"
+
 # Run a recipe unless exactly its inputs passed it before (--force)
 [private]
 _once recipe inputs tools vars *ARGS:
@@ -192,7 +243,8 @@ _once recipe inputs tools vars *ARGS:
     }
     key() { local text; text=$(inputs) || return 1; printf '%s\n' "$text" | sha256sum | cut -c1-24; }
     cache="${RUNNER_TOOL_CACHE:+$RUNNER_TOOL_CACHE/joyint-check}"
-    root="${cache:-${XDG_CACHE_HOME:-$HOME/.cache}/joyint-check}"
+    root="${JOYINT_CHECK_ROOT:-${cache:-${XDG_CACHE_HOME:-$HOME/.cache}/joyint-check}}"
+    export JOYINT_CHECK_ROOT="$root"
     dir="$root/$repo/$name"
     lockfile="$root/$repo/lock-$(printf '%s' "$top" | sha256sum | cut -c1-16)"
     if [ "${JOYINT_CHECK_LOCK:-}" != "$lockfile" ]; then
@@ -205,7 +257,7 @@ _once recipe inputs tools vars *ARGS:
             echo "$repo: flock is missing, a second run in this checkout is not held back" >&2
         fi
     fi
-    if $lockonly; then exec "{{just_executable()}}" "$recipe"; fi
+    if $lockonly; then exec "{{just_executable()}}" _clean-env "$recipe"; fi
     if before=$(key); then
         if ! $force && [ -f "$dir/$before" ]; then
             echo "$repo: inputs $before passed \`just $name\` before ($(cat "$dir/$before")). Nothing in them changed, so this run passes on that verdict; \`just $name --force\` runs it again."
@@ -215,7 +267,7 @@ _once recipe inputs tools vars *ARGS:
         before=""
         echo "$repo: \`just $name\` runs in full and is not remembered"
     fi
-    "{{just_executable()}}" "$recipe"
+    "{{just_executable()}}" _clean-env "$recipe"
     if [ -n "$before" ] && after=$(key 2>/dev/null) && [ "$after" = "$before" ]; then
         mkdir -p "$dir"
         echo "green $(date -u +%Y-%m-%dT%H:%M:%SZ)${GITHUB_RUN_ID:+ in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}" > "$dir/$before.$$"
