@@ -260,6 +260,3 @@ jobs:
           sudo install -m 0755 nfpm /usr/local/bin/nfpm
       - run: just test-end-to-end ${{ matrix.group }}
         working-directory: jyn
-        env:
-          # lifts the GitHub API's rate limit for the winget check
-          GITHUB_TOKEN: ${{ github.token }}
