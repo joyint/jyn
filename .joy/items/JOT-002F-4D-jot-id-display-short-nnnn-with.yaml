@@ -1,16 +1,30 @@
 id: JOT-002F-4D
+
 title: 'Jot ID display: short #NNNN with adaptive suffix'
+
 type: decision
+
 status: closed
+
 priority: high
+
 parent: JOT-0002
+
 assignees:
 - member: ai:claude@joy
+
 capabilities:
 - conceive
+
 created_by: ai:claude@joy
+
 created: 2026-04-14T00:27:12.777156035Z
-updated: 2026-04-14T02:42:16.735740482Z
+
+comments:
+- author: ai:claude@joy
+  date: 2026-04-14T00:32:39.745530033Z
+  text: '[x] Implemented: jot_core::display (short_id, format_ids with adaptive suffix, normalize_id_input). find_task_file accepts #A1 / A1 / TODO-00A1 / TODO-00A1-EA. Unit tests cover collision expansion and all input forms; bats adds a collision scenario with manually-crafted concurrent-create YAML.'
+
 description: |-
   ## Context
 
@@ -85,7 +99,4 @@ description: |-
     personal todo context where the ID is rarely the user's concern.
   - No IDs, reference by title keyword only: fails on similar titles
     and makes batch operations clumsy.
-comments:
-- author: ai:claude@joy
-  date: 2026-04-14T00:32:39.745530033Z
-  text: '[x] Implemented: jot_core::display (short_id, format_ids with adaptive suffix, normalize_id_input). find_task_file accepts #A1 / A1 / TODO-00A1 / TODO-00A1-EA. Unit tests cover collision expansion and all input forms; bats adds a collision scenario with manually-crafted concurrent-create YAML.'
+

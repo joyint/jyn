@@ -1,17 +1,20 @@
 id: JYN-000A-B1
+
 title: Recurring task completion model and time-capable due dates
+
 type: decision
+
 status: closed
+
 priority: high
+
 capabilities:
 - conceive
+
 created_by: ai:claude@joy delegated-by:horst.schwarz@joydev.com
+
 created: 2026-05-21T22:05:07.262103Z
-updated: 2026-05-21T22:05:32.697194Z
-updated_by: ai:claude@joy delegated-by:horst.schwarz@joydev.com
-history:
-- date: 2026-05-21T22:05:32.697194Z
-  by: ai:claude@joy delegated-by:horst.schwarz@joydev.com
+
 description: |-
   Completion model (sync-native, verified against iCalendar VTODO and MS Graph To Do, and Apple/MS/Nextcloud behaviour): a recurring task is ONE stable item (its ID is the future VTODO UID) carrying the RRULE. Completing an occurrence does NOT mint a new item; it appends an override entry (the occurrence date or datetime + completed_at) to a completed_occurrences list inside the same task YAML (maps to iCal RECURRENCE-ID overrides) and advances due to the next occurrence. The series stays open until the RRULE is exhausted, then the task closes for real.
 
@@ -26,3 +29,8 @@ description: |-
   Scope: revises JOT-0005 (generalise next_occurrence from NaiveDate to datetime + recurrence_tz), and guides JOT-000A (done handling), JOT-0006 (completion logic), JOT-0019 (VTODO mapping), JOT-001C (RRULE passthrough), and JOT-0034 (reminders hold the time-of-day alert). Build JOT-000A together with JOT-0019 to pin the YAML schema once. Sub-day AI-job recurrence relates to JYN-0006-F7. Depends on the ecosystem time-handling decision JOY-01A1-3A.
 
   Sources: RFC 5545 RECURRENCE-ID and VTODO; MS Graph todoTask resource; Apple Reminders support docs; Nextcloud Tasks issue 2276; tasks.org CalDAV.
+
+history:
+- date: 2026-05-21T22:05:32.697194Z
+  by: ai:claude@joy delegated-by:horst.schwarz@joydev.com
+

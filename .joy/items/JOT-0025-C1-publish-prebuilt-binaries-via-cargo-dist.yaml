@@ -1,18 +1,42 @@
 id: JOT-0025-C1
+
 title: Publish prebuilt binaries via cargo-dist
+
 type: story
+
 status: closed
+
 priority: medium
+
 assignees:
 - member: ai:claude@joy
+
 capabilities:
 - plan
+
 - implement
+
 - review
+
 effort: 3
+
 created_by: ai:claude@joy
+
 created: 2026-04-13T17:00:56.062808111Z
-updated: 2026-04-13T17:44:22.601253954Z
+
+comments:
+- author: ai:claude@joy
+  date: 2026-04-13T17:44:22.582774110Z
+  text: |-
+    [x] Ran 'dist init -y --hosting github' and enabled shell+powershell installers with install-path '~/.local/bin'.
+    [x] Profile section [profile.dist] added to workspace Cargo.toml (thin LTO).
+    [x] Generated .github/workflows/release.yml (first GitHub workflow in this repo).
+    [x] Removed the path override from workspace joy-core dep (was 'version = \"0.8.1\", path = \"../joy/crates/joy-core\"' -> now just 'version = \"0.8.1\"'). Local umbrella development already overrides via '.cargo/config.toml' paths entry, so local DX is unchanged; CI now resolves joy-core from crates.io as it must when cloning jot standalone.
+    [x] 'dist plan' verifies artifacts: jot-cli-installer.sh, jot-cli-installer.ps1, platform tarballs/zips with jot binary + LICENSE + README.md.
+    [x] README Install section added with curl one-liner (future-available after first tagged release), cargo install as alternative.
+
+    Remaining: joy-core must stay published on crates.io at the version jot depends on, otherwise cargo resolve fails in the release workflow.
+
 description: |-
   ## Goal
 
@@ -55,15 +79,4 @@ description: |-
     ``~/.local/bin`` (or equivalent) on Linux / macOS.
   - README mentions the new one-liner as primary install method,
     ``cargo install jot-cli`` retained as alternative.
-comments:
-- author: ai:claude@joy
-  date: 2026-04-13T17:44:22.582774110Z
-  text: |-
-    [x] Ran 'dist init -y --hosting github' and enabled shell+powershell installers with install-path '~/.local/bin'.
-    [x] Profile section [profile.dist] added to workspace Cargo.toml (thin LTO).
-    [x] Generated .github/workflows/release.yml (first GitHub workflow in this repo).
-    [x] Removed the path override from workspace joy-core dep (was 'version = \"0.8.1\", path = \"../joy/crates/joy-core\"' -> now just 'version = \"0.8.1\"'). Local umbrella development already overrides via '.cargo/config.toml' paths entry, so local DX is unchanged; CI now resolves joy-core from crates.io as it must when cloning jot standalone.
-    [x] 'dist plan' verifies artifacts: jot-cli-installer.sh, jot-cli-installer.ps1, platform tarballs/zips with jot binary + LICENSE + README.md.
-    [x] README Install section added with curl one-liner (future-available after first tagged release), cargo install as alternative.
 
-    Remaining: joy-core must stay published on crates.io at the version jot depends on, otherwise cargo resolve fails in the release workflow.
