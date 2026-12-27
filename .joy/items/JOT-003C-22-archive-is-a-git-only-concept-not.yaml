@@ -1,16 +1,30 @@
 id: JOT-003C-22
+
 title: Archive is a Git-only concept, not pushed to sync backends
+
 type: decision
+
 status: closed
+
 priority: high
+
 parent: JOT-0018
+
 assignees:
 - member: ai:claude@joy
+
 capabilities:
 - conceive
+
 created_by: ai:claude@joy
+
 created: 2026-04-14T02:05:54.289533563Z
-updated: 2026-04-14T02:42:16.840539353Z
+
+comments:
+- author: ai:claude@joy
+  date: 2026-04-14T02:10:13.696442157Z
+  text: '[x] Decision ratified and committed.'
+
 description: |-
   ## Context
 
@@ -89,7 +103,4 @@ description: |-
   - JOT-0018 (CalDAV + notifications epic) inherits this rule.
   - JOT-0019 (VTODO mapping) must document the filter.
   - A future Graph API mapping task will inherit it unchanged.
-comments:
-- author: ai:claude@joy
-  date: 2026-04-14T02:10:13.696442157Z
-  text: '[x] Decision ratified and committed.'
+
