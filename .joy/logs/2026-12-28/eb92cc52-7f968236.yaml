@@ -1,0 +1,6 @@
+branch: "integration"
+day: 2026-12-28
+checksum: { value: "sha256:8a3dcdba653146fc83550b12176281e38254cb5aa16df2ab4821d51ac8f04e86", by: "horst.schwarz@joydev.com", at: "2026-12-28T10:19:43.619Z", events: 2 }
+events:
+- { at: "2026-12-28T10:19:43.600Z", target: "JYN-0017-74", event: item.created, by: "horst.schwarz@joydev.com" }
+- { at: "2026-12-28T10:19:43.619Z", target: "JYN-0017-74", event: item.status_changed, by: "horst.schwarz@joydev.com", details: "new -> closed" }
