@@ -1,6 +1,7 @@
 branch: "integration"
 day: 2026-12-28
-checksum: { value: "sha256:8a3dcdba653146fc83550b12176281e38254cb5aa16df2ab4821d51ac8f04e86", by: "horst.schwarz@joydev.com", at: "2026-12-28T10:19:43.619Z", events: 2 }
+checksum: { value: "sha256:ba62cae21cfd17e29361eb8d6dce6728c1196f650ff5dcd8b56519fa6aec2afb", by: "horst.schwarz@joydev.com", at: "2026-12-28T10:20:09.768Z", events: 3 }
 events:
 - { at: "2026-12-28T10:19:43.600Z", target: "JYN-0017-74", event: item.created, by: "horst.schwarz@joydev.com" }
 - { at: "2026-12-28T10:19:43.619Z", target: "JYN-0017-74", event: item.status_changed, by: "horst.schwarz@joydev.com", details: "new -> closed" }
+- { at: "2026-12-28T10:20:09.768Z", target: "v0.9.4", event: release.created, by: "horst.schwarz@joydev.com" }

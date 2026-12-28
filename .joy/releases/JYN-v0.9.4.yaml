@@ -1,0 +1,11 @@
+version: v0.9.4
+date: 2026-12-28
+previous: v0.9.3
+contributors:
+- id: horst.schwarz@joydev.com
+  events: 2
+  items: 1
+items:
+  tasks:
+  - id: JYN-0017-74
+    title: joy-core 0.25.4 -> 0.25.7
