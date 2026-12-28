@@ -109,7 +109,7 @@ modules in `src/`; there are no component tests. End-to-end groups, in
 |---|---|
 | `bats` | bats; drives the release build of `jyn` from a shell (a bats `--filter` narrows it) |
 | `install` | installs jyn as a customer does. Windows: winget. Elsewhere: the installer script, fresh and as `jyn update`, against a local release; on Linux also nfpm, dpkg-deb, rpm (builds and checks the .deb and .rpm) |
-| `release` | bats; `just release` against a local `origin`, joy and cargo stood in |
+| `release` | bats, jq; `just release` and `just distribute` against a local `origin`, joy, cargo, gh and crates.io stood in |
 
 ## Development workflow
 
@@ -139,17 +139,19 @@ CI (`.github/workflows/ci.yaml`) runs format check, lint, `just test` and a buil
 Releases are cut from the branch `integration`: the state that passed every automated test and was validated. `main` may be ahead of it.
 
 1. `git switch integration && git pull --ff-only`
-2. `just release --dry-run`: every step except pushes, uploads and the forge release (`cargo publish --dry-run` instead); the checkout is put back as it was. Go on when it ends without an error.
-3. `just release minor` (or `patch`, `major`; a prerelease as a second word: `just release minor rc1`). It tests nothing and updates no third-party dependency. It commits joy's generated files (`.joy/`), writes the new version into the version files, refreshes the workspace's own entries in `Cargo.lock`, records the release and tags it, publishes the crates to crates.io, pushes `integration` and the tag, creates the release on the forge. Without items closed since the last release it releases nothing.
-   It shows the release and asks before it records it; `just release minor --force` records without asking (it needs a joy whose `joy release record` knows `--force`).
-4. The tag starts `release.yml`: binaries for Linux, macOS and Windows, the .deb and .rpm and the Homebrew formula, attached to the release. Its last step, `just publish-packages`, puts the .deb and .rpm on packages.joyint.com/jyn for apt and dnf.
-5. After the release: merge `integration` into `main` with a merge commit, then update the third-party dependencies on `main`, committed only when `just check` stays green.
+2. `just release minor --dry-run` (or `patch`, `major`; a prerelease as a second word: `just release minor rc1`): only the overview, the old and the new version and the closed items the release holds. It changes nothing.
+   `just release minor --test-run` goes further: it takes every step here, publishes nothing and puts the checkout back as it was.
+3. `just release minor`: shows the same overview, asks once and does exactly that. It tests nothing and updates no third-party dependency. It commits joy's generated files (`.joy/`), writes the new version into the version files, refreshes the workspace's own entries in `Cargo.lock`, packages and verifies the crates (`cargo publish --dry-run`), records the release and tags it, pushes `integration` and the tag, creates the release on the forge. A release is made of closed items: without any since the last one there is none.
+   `just release minor --force` asks nothing. Until the release is recorded, a failure puts the checkout back.
+4. The tag starts `.github/workflows/release.yml`, which builds the binaries for Linux, macOS and Windows, the installers, the Homebrew formula and the .deb and .rpm and attaches them to the release. It goes no further.
+5. Once that build is green: `just distribute`. It shows which version goes to which channel and what is not possible yet, asks for each one and starts only what is confirmed: crates.io (uploaded from here, from the tag and never from the checkout), winget, Homebrew, the AUR and packages.joyint.com/jyn for apt and dnf (each a run of `.github/workflows/distribute.yml`). `--dry-run` only shows, `just distribute <version>` names an older version; a channel that has a newer one refuses it. A red build blocks every channel, crates.io included. The crates wait until the ones of joy and crypt that this version was built with are on crates.io: with an older one there, jyn would be checked against that. A prerelease goes to crates.io only.
+6. After the release: merge `integration` into `main` with a merge commit, then update the third-party dependencies on `main`, committed only when `just check` stays green.
 
-**A step failed.** Put the cause right and run `just release` again: a tagged commit is only published again, crates already on crates.io are skipped. It stops with one line when the checkout is not on `integration`, when `origin` has no `integration`, or when the local `integration` is behind `origin/integration`.
+**A step failed.** Put the cause right and run `just release` again: a tagged commit is only published again. Run `just distribute` again as well: crates already on crates.io are skipped, and a channel that was served is not offered again. `just release` stops with one line when the checkout is not on `integration`, when `origin` has no `integration`, or when the local `integration` is behind `origin/integration`.
 
 **Fixes during validation** branch off `integration` and are merged into `main` with a merge commit, never squashed. Every release draws a new version, a hotfix too.
 
-**Tests.** `just test-end-to-end release` runs `just release` against a local `origin` with joy and cargo stood in. Only a real release shows crates.io, the forge and the tag build.
+**Tests.** `just test-end-to-end release` runs `just release` and `just distribute` against a local `origin`, with joy, cargo, gh and crates.io stood in. Only a real release shows crates.io, the forge, the tag build and the runs of `distribute.yml`.
 
 Between releases, `.github/workflows/nightly.yml` builds the current `main` for the same targets every night when `main` moved (and on demand), and `.github/workflows/integration-build.yml` builds the commit the project's integration pins. Both keep the archives as artifacts of the run, one per platform (`jyn-nightly-<target>`, `jyn-integration-<target>`), for 90 days. Signed in to GitHub, download them from the Artifacts section of the run's page, or with `gh run download <run-id> -R joyint/jyn -n <name>`. The integration build also carries the installers of a release, `jyn-integration-installers`: both scripts and the .msi. Nothing is published.
 
