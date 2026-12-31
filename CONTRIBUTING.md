@@ -26,8 +26,6 @@ Use `just` (justfile) as the project task runner.
 
 **Fix root causes, not symptoms.** Do not add workarounds, feature flags, or conditional logic for temporary problems.
 
-**Comments explain function.** A comment says what the code does where the code does not show it, as briefly as possible. History, reasons for decisions, dates, names and Joy item ids do not belong there; `git blame` leads to the item.
-
 ### Rust
 
 **Edition:** 2021 (or latest stable)
