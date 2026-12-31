@@ -7,8 +7,8 @@ load setup
 @test "done records each completed occurrence and the series keeps advancing" {
     jyn add "Water plants" --until 2026-04-13 --recur "FREQ=DAILY" >/dev/null
 
-    jyn done "#1" >/dev/null   # completes 2026-04-13, advances to 2026-04-14
-    jyn done "#1" >/dev/null   # completes 2026-04-14, advances to 2026-04-15
+    jyn done "#1" >/dev/null   # completes `2026-04-13`, advances to `2026-04-14`
+    jyn done "#1" >/dev/null   # completes `2026-04-14`, advances to `2026-04-15`
 
     run jyn ls --closed
     [ "$status" -eq 0 ]

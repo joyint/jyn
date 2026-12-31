@@ -69,7 +69,7 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
 
-    /// Source reference for dispatched tasks (e.g. "joy:acme/product:JOY-002A")
+    /// Source reference for dispatched tasks (e.g. "joy:acme/product:CB-002A")
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
 
@@ -308,7 +308,7 @@ mod tests {
         let mut task = Task::new("JOT-4".into(), "Water plants".into());
         task.recurrence = Some("FREQ=DAILY".into());
         task.item.until = Some(When::Date(day(2026, 4, 13)));
-        task.complete_occurrence(now).unwrap(); // -> due 2026-04-14, override 2026-04-13
+        task.complete_occurrence(now).unwrap(); // -> due `2026-04-14`, override `2026-04-13`
 
         assert!(task.reopen_occurrence(When::Date(day(2026, 4, 13)), now));
         assert!(task.completed_occurrences.is_empty());
