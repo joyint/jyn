@@ -1,5 +1,3 @@
-# Jot -- Task Runner
-
 # Load the umbrella's `.env`, or one here, so that `just distribute` finds
 # CARGO_REGISTRY_TOKEN.
 set dotenv-load
@@ -11,9 +9,8 @@ channels := "crates.io winget homebrew aur packages"
 default:
     @just --list
 
-# The three kinds of tests are described in CONTRIBUTING.md (Testing).
-# Every run goes through cargo-nextest, which gives each case a process
-# of its own.
+# The three kinds of tests are described in CONTRIBUTING.md (Testing). Every run
+# goes through cargo-nextest, which gives each case a process of its own.
 
 # The unit tests: the #[cfg(test)] modules in src/ (a filter narrows the run)
 [positional-arguments]
@@ -51,9 +48,8 @@ _test:
 [positional-arguments]
 test-end-to-end *ARGS:
     #!/usr/bin/env bash
-    # The same memory as `just check` (_once, JI-01AC-24), per selection:
-    # the record is keyed by the exact arguments, a passed `bats` says
-    # nothing about `all`.
+    # The same memory as `just check` (_once), per selection: the record is
+    # keyed by the exact arguments, so a passed `bats` says nothing about `all`.
     set -euo pipefail
     cd "{{justfile_directory()}}"
     force=() sel=()
@@ -125,9 +121,9 @@ _toolchain-check:
         exit 1
     fi
 
+# crates/jyn-cli ships its own copy because `cargo package` builds the crate in
+# isolation; a unit test fails if the two drift.
 # Refresh the in-crate copy of the tutorial from the canonical doc.
-# crates/jyn-cli ships its own copy because `cargo package` builds the
-# crate in isolation; a unit test fails if the two drift.
 sync-tutorial:
     mkdir -p crates/jyn-cli/docs/user
     cp docs/user/Tutorial.md crates/jyn-cli/docs/user/Tutorial.md
@@ -136,22 +132,102 @@ sync-tutorial:
 # Run them, unless exactly these inputs passed before (--force)
 check *ARGS: _toolchain-check (_once "_check" "./ joy crypt" "rustc -V; cargo -V; cargo nextest --version; cargo llvm-cov --version" "" ARGS)
 
-# The steps of `just check`
 [private]
-_check: sync-tutorial fmt-check lint test
+_check: sync-tutorial fmt-check lint guard-comments test
+
+# Byte for byte the same in every Joyint justfile, keep the copies identical.
+# Guard comments against item ids, author names and dates, and shipped text against item ids
+guard-comments:
+    #!/usr/bin/env perl
+    use strict; use warnings; use utf8;
+    binmode STDOUT, ':utf8';
+    my $id = qr/\b(?:JI|JAPP|JP|JOY|JISITE|CRYPT|JVSC|JYN|JON|JUDGE)-(?:(?:MS|JOB)-[0-9A-F]{2,4}|[0-9A-F]{4})(?:-[0-9A-F]{2})?\b/;
+    my $month = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+    my $date = qr/\b(?:\d{4}-[01]\d-[0-3]\d(?!\d)|(?:$month)\.?,? (?:\d{1,2},? )?20\d\d\b)/;
+
+    # First names, last names and logins of the authors, without tools and test accounts.
+    my %names;
+    for (`git log --format='%an <%ae>'`) {
+        utf8::decode($_);
+        next if !/\@[\w-]+\.\w/ || /<noreply\@|\@example\.|\b(?:bot|ci|server)\b/i;
+        my ($author, $mail) = /^(.*) <(.*?)\@/ or next;
+        $names{$mail} = 1 if $mail =~ s/^\d+\+//;
+        $names{$author} = 1 if $author !~ /[@.]/;
+        $names{ucfirst $_} = 1 for grep { /^\pL{3,}$/ } map { split /[\s.]|(?<=\p{Ll})(?=\p{Lu})/ } $author =~ s/\@.*//r, $mail;
+    }
+    my $names = join('|', map { quotemeta } sort { length $b <=> length $a } keys %names) || '(?!)';
+    my $name = qr/(?<![\w@.\/-])(?:$names)(?![\w@\/-]|\.\w)/;
+    my $any_case = qr/(?<![\w@.\/-])(?:$names)(?![\w@\/-]|\.\w)/i;
+
+    # Per language: what is stepped over, and what is a comment.
+    my $string = qr/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/s;
+    my $block = qr{/\*.*?\*/}s;
+    my $line = qr{(?<![:\w])//[^\n]*};
+    my $template; $template = qr/`(?:[^`\\\$]++|\\.|\$(?!\{)|\$(\{(?:[^{}`"'\/]++|$string|$block|$line|(??{$template})|(?-1)|["'\/])*\}))*`/s;
+    my $regex = qr{(?<=[(,=:\[!&|?;])\s*+/(?![/*])(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/};
+    my $heredoc = qr/<<[-~]?\s*(['"]?)(\w+)\g{-2}[^\n]*\n.*?\n\s*\g{-1}(?=\n)/s;
+    my @rust = (qr/\bb?c?r(#*)".*?"\g{-1}|"(?:[^"\\]|\\.)*"|'(?:[^'\\\n]|\\(?:u\{\w+\}|x..|.))'/s, qr{//[^\n]*|(/\*(?:[^*/]++|\*(?!/)|/(?!\*)|(?-1))*\*/)}s);
+    my @script = (qr/$string|$template|$regex/, qr/$line|$block/);
+    my @hash = (qr/$heredoc|""".*?"""|'''.*?'''|$string/s, qr/(?:^|(?<=\s))#(?!!)[^\n]*/m);
+    my %language = (rs => \@rust, css => [$string, $block], (map { $_ => \@script } qw(ts tsx js mjs cjs proto)),
+        map { $_ => \@hash } qw(sh bash bats justfile yml yaml toml py ps1 env));
+    my $title = qr/\b(?:describe|it|test)\b(?:\.\w+|\([^()]*\))*\s*\(?\s*(?:$string|`[^`]*`)/;
+    my $no_comments = qr{(?:^|/)(?:fixtures|bindings|vendor)/|\.gen\.|^crates/[^/]+/(?:data|templates|docs)/|^website/content/|/joy-merge\.yml$};
+    my $not_shipped = qr{(?:^|/)(?:tests?|testing|fixtures|end[-_]to[-_]end|\.github)/|\.test\.|/tests\.rs$|^(?:infra|migrations)/|(?:^|/)justfile$|\.lock$|^(?!README)[A-Z]+\.md$|/schema/[A-Z]+\.md$|^docs/(?!user/|ai/)};
+
+    my (@hits, %ordinary, %seen);
+    my $hit = sub { my ($at, $kind, $what, $advice) = @_; push @hits, [@_] unless $seen{"$at $what"}++ };
+    for my $file (split /\0/, `git ls-files -zco --exclude-standard -- . ':!.joy'`) {
+        next if -l $file || !-f $file;
+        open my $in, '<:raw', $file or die "guard-comments: $file: $!\n";
+        my $text = do { local $/; <$in> } // '';
+        utf8::decode($text) or next;
+        if ($text =~ $id && $file !~ $not_shipped) {
+            my $shipped = $text =~ s{^#\[cfg\(test\)\]\n(?:mod \w+ \{.*\z|.*?^\}$)}{$& =~ tr/\n//cdr}gemsr;
+            my $number = 0;
+            for (split /\n/, $shipped) {
+                $number++;
+                $hit->("$file:$number", 'item id', $1, 'say it in words; an example id belongs to an invented project') while /($id)/g;
+            }
+        }
+        my ($ending) = map { $_ // () } $file =~ m{(?:^|/)\.(env)[^/]*$|(\w+)$};
+        my $lang = $language{$ending // ''} or next;
+        next if $file =~ $no_comments || $text !~ /$id|$date|$any_case/;
+        my ($skip, $comment) = @$lang;
+        while ($text =~ /(?<title>$title)|$skip|(?<comment>$comment)/g) {
+            my $is_title = defined $+{title};
+            my $found = $+{title} // $+{comment} // next;
+            my $number = 1 + (substr($text, 0, $-[0]) =~ tr/\n//);
+            for (split /\n/, $found) {
+                my $at = "$file:" . $number++;
+                $hit->($at, 'item id', $1, 'say what the code does, git blame leads to the item') while /($id)/g;
+                next if $is_title;
+                my $bare = s/`[^`]*`|"[^"]*"//gr;
+                $hit->($at, 'date', $1, 'take it out, or quote it if it is an example value') while $bare =~ /($date)/g;
+                next if /copyright|SPDX|licen[sc]e/i;
+                $hit->($at, 'name', $1, 'take it out, git blame leads to the author') while /($name)/g;
+                while (/($any_case)/g) { $ordinary{ucfirst $1} = 1 if $1 eq lc $1 }
+            }
+        }
+    }
+    @hits = grep { $_->[1] ne 'name' || !$ordinary{$_->[2]} } @hits;
+    print "$_->[0]: $_->[1] $_->[2]: $_->[3]\n" for @hits;
+    exit 1 if @hits;
+    my @words = grep { delete $names{$_} } sort keys %ordinary;
+    print "guard-comments: no item ids, no dates, none of ", scalar(keys %names), " names of authors\n";
+    print "guard-comments: ordinary words here, not checked as names: @words\n" if @words;
+    print "guard-comments: shallow checkout, checked only the names in its own commits\n" if `git rev-parse --is-shallow-repository` =~ /true/;
 
 # Run a recipe as an invented person, never as the one signed in here
 [private]
 _clean-env recipe:
     #!/usr/bin/env bash
     # No test sees the data of the person at this machine: not their home,
-    # accounts, tokens, keys or settings. This recipe is byte for byte the
-    # same in every Joyint justfile, keep the copies identical. The environment starts empty and gets a home of its
-    # own; what comes along is named below: the tools a build needs, and
-    # what the run itself was given (JOYINT_*). The invented person is
-    # signed in to the forges with tokens that are none, so a test that
-    # reaches a real forge is refused there and goes red. --no-dotenv: an
-    # .env holds release credentials.
+    # accounts, tokens, keys or settings. The environment starts empty with a
+    # home of its own; what comes along is named below. The invented person has
+    # invalid forge tokens, so a test that reaches a real forge fails.
+    # --no-dotenv: an .env holds release credentials. Byte for byte the same in
+    # every Joyint justfile, keep the copies identical.
     set -euo pipefail
     if [ -n "${JOYINT_CLEAN_ENV:-}" ]; then exec "{{just_executable()}}" --no-dotenv "{{recipe}}"; fi
     home=$(mktemp -d)
@@ -162,9 +238,9 @@ _clean-env recipe:
     printf 'hosts:\n    gitlab.com:\n        user: nobody\n        token: glpat-not-a-token\n' > "$home/.config/glab-cli/config.yml"
     printf 'logins:\n- name: codeberg\n  url: https://codeberg.org\n  user: nobody\n  token: not-a-token\n' > "$home/.config/tea/config.yml"
     cargo="${CARGO_HOME:-$HOME/.cargo}" rustup="${RUSTUP_HOME:-$HOME/.rustup}"
-    # The PATH in its own order, without what lies in the person's home,
-    # except where a tool of the build lies. The shell of this recipe comes
-    # first: Windows has a bash of its own (WSL).
+    # The PATH in its own order, without what lies in the person's home, except
+    # where a tool of the build lies. The shell of this recipe comes first:
+    # Windows has a bash of its own (WSL).
     tools=:
     for tool in cargo cargo-nextest cargo-llvm-cov just node yarn bats python3 nfpm dist winget; do
         tool=$(command -v "$tool") && tools+="$(dirname "$tool"):"
@@ -196,20 +272,22 @@ _clean-env recipe:
 [private]
 _once recipe inputs tools vars *ARGS:
     #!/usr/bin/env bash
-    # A green run is remembered (JI-01AC-24); this recipe is byte for byte
-    # the same in every Joyint justfile, keep the copies identical. Inputs:
-    # `./` or `./<path>` of this repository and `<repo>` or `<repo>:<path>`
-    # of a sibling it builds against, each as committed, `.joy/` left out
-    # (items and logs change no code); the output of each `tools` command;
-    # whether each variable in `vars` is set; the recipe. Any of them with
-    # uncommitted changes: run in full, remember nothing. Markers under
+    # Skips a run that passed on the same inputs. Byte for byte the same in
+    # every Joyint justfile, keep the copies identical.
+    #
+    # Inputs: `./` or `./<path>` of this repository and `<repo>` or
+    # `<repo>:<path>` of a sibling it builds against, each as committed, without
+    # `.joy/`; the output of each `tools` command; whether each variable in
+    # `vars` is set; the recipe. With uncommitted changes in any of them it runs
+    # in full and remembers nothing. Markers:
     # ${XDG_CACHE_HOME:-~/.cache}/joyint-check/<repo>/<recipe>/<key>, in CI
-    # under the runner's tool cache. One run per checkout at a time: `just
-    # test` starts with `cargo llvm-cov clean`, which removes the test
+    # under the runner's tool cache.
+    #
+    # One run per checkout at a time: `cargo llvm-cov clean` removes the test
     # binaries of a run in progress (nextest exit 104). A second run waits
-    # for the first (flock on a file next to the markers, held until this
-    # script ends, passed on to the recipes it starts); `--lock-only` takes
-    # the lock and remembers nothing.
+    # (flock on a file next to the markers, held until this script ends, passed
+    # on to the recipes it starts); `--lock-only` takes the lock and remembers
+    # nothing.
     set -euo pipefail
     recipe="{{recipe}}" name="{{trim_start_match(recipe, "_")}}" force=false lockonly=false
     for arg in {{ARGS}}; do
@@ -329,13 +407,12 @@ auto-commit:
         echo "Committed pending changes."
     fi
 
-# Shows what will be released, asks once and does exactly that. --dry-run
-# ends after the overview and changes nothing. --test-run takes every step
-# here, publishes nothing and puts everything back. The release is cut from
-# the validated state, the branch integration as origin has it, and tests
-# nothing: that state passed every test before it was handed on for
-# validation. This recipe is the same text in every Joyint justfile, keep
-# the copies identical.
+# Shows what will be released, asks once and does exactly that. --dry-run ends
+# after the overview and changes nothing. --test-run takes every step here,
+# publishes nothing and puts everything back. The release is cut from the
+# validated state, the branch integration as origin has it, and runs no tests.
+# This recipe is the same text in every Joyint justfile, keep the copies
+# identical.
 # Release the branch integration: versions, tag, push, forge release (bump: patch, minor, or major; prerelease: e.g. alpha, beta, rc1; --dry-run: only the overview; --test-run: all of it, nothing published; --force: no question)
 release *ARGS:
     #!/usr/bin/env bash
@@ -451,12 +528,11 @@ release *ARGS:
     echo "Tagged $next; publishing it."
     just publish $mode
 
-# For an overview, which must change nothing here: joy writes its log and may
-# bring a project up to date on any call, and a fetch moves branches and
-# tags, so all of that happens to the copy. The copy stands where a release
-# starts, on the checkout's integration or, where that is missing or older,
-# on origin's, and has joy's own files as they lie in the checkout. The same
-# text in every Joyint justfile, keep the copies identical.
+# An overview must change nothing here, but joy writes its log and may migrate a
+# project on any call, and a fetch moves branches and tags: all of that happens
+# to the copy. It stands on the checkout's integration or, where that is missing
+# or older, on origin's, with joy's own files as in the checkout. The same text
+# in every Joyint justfile, keep the copies identical.
 # Copy the checkout <dir> into <to>, with origin's integration and tags
 [private]
 _look dir to:
@@ -482,11 +558,10 @@ _look dir to:
         ! value=$(git -C "$dir" config "$key") || git config "$key" "$value"
     done
 
-# The version joy gives a release after <current>, by the rule of `joy
-# release bump`: a prerelease (0.26.0-rc1) is finished by the release it was
-# for, and the same label again counts up (rc1.1). The release hands joy the
-# result, so what the overview names is what is recorded. The same text in
-# every Joyint justfile, keep the copies identical.
+# By the rule of `joy release bump`: a prerelease (0.26.0-rc1) is finished by
+# the release it was for, and the same label again counts up (rc1.1). The
+# release hands joy the result. The same text in every Joyint justfile, keep the
+# copies identical.
 # Print the version after <current> for a bump and a prerelease label
 [private]
 _next-version current bump prerelease="":
@@ -507,12 +582,9 @@ _next-version current bump prerelease="":
     fi
     echo "v$major.$minor.$patch${label:+-$label}"
 
-# Run by `release` before it records: a version whose crates cannot be
-# packaged is never tagged. Every crate of the workspace is packaged and
-# verified together and nothing is uploaded: one at a time, a crate whose
-# new dependency is not on crates.io yet could not be verified. For the same
-# reason the crates taken by path from a sibling repository stand in for
-# crates.io, where `just distribute` brings them later.
+# Run by `release` before it records. The crates are verified together: one at a
+# time, a crate whose new dependency is not on crates.io yet fails. Crates taken
+# by path from a sibling repository stand in for crates.io.
 # Package and verify the crates of the workspace, without an upload
 [private]
 _package-check:
@@ -527,9 +599,8 @@ _package-check:
     # --allow-dirty: the new versions are recorded only after this
     cargo publish --workspace --dry-run --allow-dirty ${siblings[@]+"${siblings[@]}"}
 
-# What is uploaded is the tag <version> and never the checkout, which may be
-# ahead of it. `just distribute` runs it, once everything it needs is there.
-# Versions on crates.io already are skipped, so it can be run again.
+# Uploads the tag <version>, never the checkout. Versions already on crates.io
+# are skipped, so it can be run again.
 # Upload the crates of a released version to crates.io
 [private]
 publish-crates version:
@@ -555,9 +626,8 @@ publish-crates version:
     done
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-{{justfile_directory()}}/target}"
     cd "$out/jyn"
-    # Order matters: dependents after dependencies.
-    # Order matters: dependents after dependencies. jyn (alias crate)
-    # must publish last because it depends on jyn-cli being on crates.io.
+    # Order matters: dependents after dependencies. jyn (alias crate) must
+    # publish last because it depends on jyn-cli being on crates.io.
     crates=(jyn-core jyn-cli jyn)
     for crate in "${crates[@]}"; do
         version=$(cargo pkgid --quiet -p "$crate" 2>/dev/null | sed 's/.*[#@]\(.*\)/\1/')
@@ -565,8 +635,8 @@ publish-crates version:
             echo "Warning: could not resolve version for $crate, skipping."
             continue
         fi
-        # cargo search lags the registry by minutes, so we also catch
-        # "already uploaded" from the actual publish call below.
+        # cargo search lags the registry by minutes, so "already uploaded" is
+        # also caught from the actual publish call below.
         if cargo search "$crate" --limit 1 2>/dev/null | grep -qE "^$crate = \"$version\""; then
             echo "$crate $version already on crates.io, skipping."
             continue
@@ -640,13 +710,10 @@ distribute *ARGS:
     for channel in "${confirmed[@]}"; do just _distribute-to "$channel" "$version" || failed=1; done
     exit "$failed"
 
-# One line per channel, for `distribute` here and `distribute-all` in the
-# project: <channel>|<its name>|<version>|<state>|<what the overview
-# says>|<crates it uploads>|<crates it misses on crates.io>. State is
-# `ready`, `waits` (for those crates and nothing else) or `no`. It only
-# reads: the tags of origin, the runs of release.yml and distribute.yml, the
-# index of crates.io. The same text in every Joyint justfile that has it,
-# keep the copies identical.
+# One line per channel: <channel>|<its name>|<version>|<state>|<what the
+# overview says>|<crates it uploads>|<crates it misses on crates.io>. State is
+# `ready`, `waits` (for those crates and nothing else) or `no`. Read only. The
+# same text in every Joyint justfile that has it, keep the copies identical.
 # Say for each channel, or the one named, what can be done with a version
 [private]
 _channels version="" only="":
@@ -668,8 +735,8 @@ _channels version="" only="":
         git init -q --bare "$from"
         git -C "$from" fetch -q --depth 1 "$url" "refs/tags/$version" || stop "the tag $version cannot be fetched."
     fi
-    # Before there was a `distribute`, a release went to every channel by
-    # itself: such a version is not sent a second time.
+    # A version cut before `distribute` existed went to every channel with its
+    # release: it is not sent a second time.
     build="" sent="" with_release=""
     grep -q '^distribute ' <<< "$(git -C "$from" show "$at:justfile")" || with_release="went out with its release, before there was a just distribute"
     # Nothing goes out before the build the tag started is through.
@@ -780,10 +847,9 @@ _channels version="" only="":
         echo "$channel|$label|$version|$state|$text|$brings|$misses"
     done
 
-# What is possible is asked again right before: time has passed since the
-# overview. The crates are uploaded from here, everything else by a run of
-# distribute.yml, one per channel. The same text in every Joyint justfile
-# that has it, keep the copies identical.
+# Asks again right before what is possible: time has passed since the overview.
+# Crates are uploaded from here, everything else by a run of distribute.yml. The
+# same text in every Joyint justfile that has it, keep the copies identical.
 # Bring a released version to one channel, without a question
 [private]
 _distribute-to channel version:
@@ -801,18 +867,15 @@ _distribute-to channel version:
     gh workflow run distribute.yml -R "$repo" --ref main -f tag="$version" -f channel="{{channel}}"
     echo "$name $version to $label: started, its run: gh run list -R $repo -w distribute.yml"
 
-# Publish the .deb and .rpm of the released <version> (with or without the
-# v) to packages.joyint.com/jyn, with the signed lists apt and dnf read. The
-# packages job of distribute.yml runs it; packaging/linux/publish.sh names
-# the environment it needs.
+# Needs the environment named in packaging/linux/publish.sh; the packages job of
+# distribute.yml runs it.
+# Publish the .deb and .rpm of the released <version> (with or without the v) to packages.joyint.com/jyn, with the signed lists apt and dnf read.
 publish-packages version:
     "{{source_directory()}}/packaging/linux/publish.sh" "{{version}}"
 
-# Push the AUR package joyint-jyn-bin for the published release <version>
-# (with or without the v): the template in packaging/aur takes the
-# release's checksums, is test-built and goes to the AUR with its
-# .SRCINFO. Arch only; the aur job of .github/workflows/distribute.yml
-# runs it in an Arch container with the AUR key.
+# Arch only; the aur job of .github/workflows/distribute.yml runs it in an Arch
+# container with the AUR key.
+# Push the AUR package joyint-jyn-bin for the published release <version> (with or without the v): the template in packaging/aur takes the release's checksums, is test-built and goes to the AUR with its .SRCINFO.
 publish-aur version:
     #!/usr/bin/env bash
     set -euo pipefail

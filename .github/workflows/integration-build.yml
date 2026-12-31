@@ -1,19 +1,13 @@
 # Copyright (c) 2026 Joydev GmbH (joydev.com)
 # SPDX-License-Identifier: MIT
+# Integration builds: the jyn commit the project's integration pins, built for
+# every release target. The archives are workflow artifacts
+# (jyn-integration-<target>, plus jyn-integration-installers); nothing is
+# published.
 #
-# Integration builds: the commit of jyn that the project's integration
-# pins, built for every target a release is built for, so the state people
-# validate can be installed on their machines. The archives stay with the
-# run as workflow artifacts, one per platform (jyn-integration-<target>),
-# to download from the run's page or with `gh run download`, both behind a
-# GitHub sign-in. Nothing is published.
-#
-# A copy of nightly.yml with these differences: it builds the commit it is
-# given (inputs; `just integration` in the project starts it for exactly
-# the commits it pins) and its siblings at the commits given with it, and
-# its artifacts are named jyn-integration-<target>. It also makes the
-# installers of a release (jyn-integration-installers), so an install and
-# `jyn update` can be tried before one.
+# A copy of nightly.yml that builds the commits given as inputs (`just
+# integration` passes the pinned ones) and also makes the release installers, so
+# an install and `jyn update` can be tried.
 
 name: Integration build
 
@@ -29,8 +23,7 @@ on:
       crypt_ref:
         description: The commit of crypt to build against
         required: true
-  # A pull request that touches this workflow builds everything, unsigned,
-  # so a change here is tried before it is on main.
+  # A pull request that touches this workflow builds everything, unsigned.
   pull_request:
     paths:
       - ".github/workflows/integration-build.yml"
@@ -44,9 +37,8 @@ jobs:
   plan:
     runs-on: "ubuntu-22.04"
     outputs:
-      # A run with nothing to build still hands the build job a manifest
-      # it can read, so that its condition is a plain "no" and not an
-      # expression error.
+      # A run with nothing to build still hands the build job a readable
+      # manifest, so that its condition is false and not an expression error.
       val: ${{ steps.plan.outputs.manifest || '{"ci":{"github":{"artifacts_matrix":{"include":null}}}}' }}
       build: ${{ steps.decide.outputs.build }}
       sha: ${{ steps.commit.outputs.sha }}
@@ -65,14 +57,12 @@ jobs:
       - id: decide
         name: Always build
         run: echo "build=true" >> "$GITHUB_OUTPUT"
-      # The commit this run builds, resolved once for every job.
       - id: commit
         name: The commit to build
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      # The nightly builds joy's and crypt's main, as it always did, but the
-      # commit is resolved ONCE, here, and every job clones exactly that one:
-      # a push to joy between two jobs can no longer make the platforms of
-      # one nightly differ.
+      # The commit of joy's and crypt's main is resolved once here and every job
+      # clones exactly that one, so all platforms of a run build the same
+      # revision.
       - id: siblings
         name: Resolve the joy and crypt commits
         if: ${{ steps.decide.outputs.build == 'true' }}
@@ -87,10 +77,9 @@ jobs:
             echo "$repo $sha"
             echo "$repo=$sha" >> "$GITHUB_OUTPUT"
           done
-      # jyn depends on joy-core and joy-crypt via path dependencies into
-      # sibling checkouts. actions/checkout refuses paths above
-      # $GITHUB_WORKSPACE, so both public repos are cloned via shell into the
-      # parent directory, where the relative paths resolve as in the umbrella.
+      # joy-core and joy-crypt are path dependencies into sibling checkouts.
+      # actions/checkout refuses paths above $GITHUB_WORKSPACE, so both public
+      # repos are cloned by shell into the parent directory.
       - name: Clone joyint/joy and joyint/crypt siblings
         if: ${{ steps.decide.outputs.build == 'true' }}
         run: |
@@ -137,10 +126,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix }}
     runs-on: ${{ matrix.runner }}
-    # The `release` environment is what the GitHub OIDC token subject
-    # (repo:joyint/jyn:environment:release) has to name for the Entra
-    # federated credential of the Windows signing step (JYN-0003-D0). A pull
-    # request run signs nothing and stays out of that environment.
+    # The Entra federated credential of the Windows signing step needs the OIDC
+    # token subject repo:joyint/jyn:environment:release, so signing runs in the
+    # `release` environment. A pull request run signs nothing and stays out of
+    # it.
     environment: ${{ needs.plan.outputs.signing == 'true' && 'release' || '' }}
     permissions:
       contents: read
@@ -174,8 +163,8 @@ jobs:
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
             echo "$HOME/.cargo/bin" >> $GITHUB_PATH
           fi
-      # The key of release.yml on purpose: a release tag can restore a
-      # cache saved on main, so the nightly keeps the release build warm.
+      # The key of release.yml on purpose: a release tag can restore a cache
+      # saved on main.
       - name: Cache Rust build outputs
         uses: Swatinem/rust-cache@v2
         with:
@@ -198,10 +187,9 @@ jobs:
         run: |
           dist build --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
           echo "dist ran successfully"
-      # Signed as a release is (operator, 2026-10-04): an unsigned jyn.exe
-      # is likely to be blocked on a managed Windows machine, which is the
-      # machine a nightly is for. Sign in place, check, then let dist
-      # re-archive the signed binaries (see release.yml for why twice).
+      # Signed as a release is: an unsigned jyn.exe is likely to be blocked on a
+      # managed Windows machine. Sign in place, check, then let dist re-archive
+      # the signed binaries (see release.yml for why twice).
       - name: Sign Windows binaries (Artifact Signing)
         if: ${{ needs.plan.outputs.signing == 'true' && contains(join(matrix.targets, ','), 'windows') }}
         uses: ./.github/actions/sign-windows-exe
@@ -286,11 +274,9 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # The installers a release carries, made from the archives of this run as
-  # release.yml's build-global-artifacts makes them: both scripts, and the
-  # .msi of the Windows build. With them an install and `jyn update` are
-  # tried on macOS and Windows before anything is released. The .msi is not
-  # signed here; the programs in it are.
+  # The installers of a release, made from this run's archives as release.yml's
+  # build-global-artifacts makes them: both scripts and the .msi of the Windows
+  # build. The .msi is not signed here; the programs in it are.
   installers:
     needs:
       - plan
@@ -343,9 +329,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Where the builds are, said on the run's page, and which platform is
-  # missing: a run that lacks a platform fails here and names it, and the
-  # artifacts of the platforms that built stay with the run.
+  # Links the builds on the run's page. A missing platform fails the run and is
+  # named; the artifacts of the built platforms stay with the run.
   summary:
     needs:
       - plan

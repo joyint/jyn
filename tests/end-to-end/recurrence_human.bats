@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
-# Human-friendly --recur syntax (translated to RRULE for storage).
-# JYN-000D-AB. TDD spec: each test is `skip`-disarmed and armed (skip
-# removed) as its phrase mapping lands, so the suite stays green
-# meanwhile. Raw RRULE remains the power-user fallback and is covered
-# by the existing recurrence{,_done}.bats files.
+# Human-friendly --recur syntax (translated to RRULE for storage). Raw RRULE
+# remains the power-user fallback and is covered by the recurrence{,_done}.bats
+# files.
 
 load setup
 
@@ -24,7 +22,7 @@ load setup
 }
 
 @test "--recur 'every Monday' resolves to weekly on MO" {
-    # 2026-04-13 is a Monday; next Monday is 2026-04-20.
+    # `2026-04-13` is a Monday; next Monday is `2026-04-20`.
     jyn add "Standup" --until 2026-04-13 --recur "every Monday" >/dev/null
     jyn done "#1" >/dev/null
     run jyn ls --closed
@@ -36,13 +34,13 @@ load setup
 @test "--recur 'every 2 weeks' advances by two weeks" {
     jyn add "Sync" --until 2026-04-13 --recur "every 2 weeks" >/dev/null
     jyn done "#1" >/dev/null
-    # 2026-04-13 + 2 weeks = 2026-04-27.
+    # `2026-04-13` + 2 weeks = `2026-04-27`.
     run jyn show "#1"
     [[ "$output" == *"2026-04-27"* || "$output" == *"04-27"* ]]
 }
 
 @test "--recur weekdays advances from a weekday to the next weekday" {
-    # 2026-04-17 is a Friday; next weekday is Monday 2026-04-20.
+    # `2026-04-17` is a Friday; next weekday is Monday `2026-04-20`.
     jyn add "Standup" --until 2026-04-17 --recur weekdays >/dev/null
     jyn done "#1" >/dev/null
     run jyn ls --closed

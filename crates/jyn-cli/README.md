@@ -16,7 +16,7 @@ This installs the `jyn` binary.
 ## Quick start
 
 ```sh
-jyn add "Review pull request JOY-00D3" --tag work
+jyn add "Review pull request CB-00D3" --tag work
 jyn add "Call Lisa" --tag personal --prio high
 jyn ls
 jyn done 1

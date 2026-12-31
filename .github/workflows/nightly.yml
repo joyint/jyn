@@ -1,20 +1,11 @@
 # Copyright (c) 2026 Joydev GmbH (joydev.com)
 # SPDX-License-Identifier: MIT
+# Nightly builds: the current main for every release target, as workflow
+# artifacts (jyn-nightly-<target>); nothing is published. The summary job says
+# where the archives are and fails naming each platform that did not build.
 #
-# Nightly builds (as joyint/joy has them, JOY-02BF-1C): the current main,
-# built for every target a release is built for. The archives stay with
-# the run as workflow artifacts, one per platform (jyn-nightly-<target>),
-# to download from the run's page or with `gh run download`, both behind a
-# GitHub sign-in. Nothing is published. The summary job at the end says on
-# the run's page where the archives are, and fails naming every platform
-# that did not build.
-#
-# Why this is a workflow of its own and not a mode of release.yml: that
-# file is hand-maintained and carries the signing and forge release logic
-# of a real release. A nightly that lived inside it could
-# break a release; one beside it cannot. The price is that the build
-# steps exist twice. The targets do not: both workflows read them from
-# dist-workspace.toml through `dist plan`.
+# A workflow of its own so it cannot break a release. The build steps exist
+# twice; the targets come from dist-workspace.toml through `dist plan` in both.
 
 name: Nightly
 
@@ -22,8 +13,7 @@ on:
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
-  # A pull request that touches this workflow builds everything, unsigned,
-  # so a change here is tried before it is on main.
+  # A pull request that touches this workflow builds everything, unsigned.
   pull_request:
     paths:
       - ".github/workflows/nightly.yml"
@@ -37,9 +27,8 @@ jobs:
   plan:
     runs-on: "ubuntu-22.04"
     outputs:
-      # A run with nothing to build still hands the build job a manifest
-      # it can read, so that its condition is a plain "no" and not an
-      # expression error.
+      # A run with nothing to build still hands the build job a readable
+      # manifest, so that its condition is false and not an expression error.
       val: ${{ steps.plan.outputs.manifest || '{"ci":{"github":{"artifacts_matrix":{"include":null}}}}' }}
       build: ${{ steps.decide.outputs.build }}
       # a pull request run signs nothing
@@ -71,10 +60,9 @@ jobs:
             fi
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
-      # The nightly builds joy's and crypt's main, as it always did, but the
-      # commit is resolved ONCE, here, and every job clones exactly that one:
-      # a push to joy between two jobs can no longer make the platforms of
-      # one nightly differ.
+      # The commit of joy's and crypt's main is resolved once here and every job
+      # clones exactly that one, so all platforms of a run build the same
+      # revision.
       - id: siblings
         name: Resolve the joy and crypt commits
         if: ${{ steps.decide.outputs.build == 'true' }}
@@ -88,10 +76,9 @@ jobs:
             echo "$repo $sha"
             echo "$repo=$sha" >> "$GITHUB_OUTPUT"
           done
-      # jyn depends on joy-core and joy-crypt via path dependencies into
-      # sibling checkouts. actions/checkout refuses paths above
-      # $GITHUB_WORKSPACE, so both public repos are cloned via shell into the
-      # parent directory, where the relative paths resolve as in the umbrella.
+      # joy-core and joy-crypt are path dependencies into sibling checkouts.
+      # actions/checkout refuses paths above $GITHUB_WORKSPACE, so both public
+      # repos are cloned by shell into the parent directory.
       - name: Clone joyint/joy and joyint/crypt siblings
         if: ${{ steps.decide.outputs.build == 'true' }}
         run: |
@@ -138,10 +125,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix }}
     runs-on: ${{ matrix.runner }}
-    # The `release` environment is what the GitHub OIDC token subject
-    # (repo:joyint/jyn:environment:release) has to name for the Entra
-    # federated credential of the Windows signing step (JYN-0003-D0). A pull
-    # request run signs nothing and stays out of that environment.
+    # The Entra federated credential of the Windows signing step needs the OIDC
+    # token subject repo:joyint/jyn:environment:release, so signing runs in the
+    # `release` environment. A pull request run signs nothing and stays out of
+    # it.
     environment: ${{ needs.plan.outputs.signing == 'true' && 'release' || '' }}
     permissions:
       contents: read
@@ -174,8 +161,8 @@ jobs:
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
             echo "$HOME/.cargo/bin" >> $GITHUB_PATH
           fi
-      # The key of release.yml on purpose: a release tag can restore a
-      # cache saved on main, so the nightly keeps the release build warm.
+      # The key of release.yml on purpose: a release tag can restore a cache
+      # saved on main.
       - name: Cache Rust build outputs
         uses: Swatinem/rust-cache@v2
         with:
@@ -198,10 +185,9 @@ jobs:
         run: |
           dist build --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
           echo "dist ran successfully"
-      # Signed as a release is (operator, 2026-10-04): an unsigned jyn.exe
-      # is likely to be blocked on a managed Windows machine, which is the
-      # machine a nightly is for. Sign in place, check, then let dist
-      # re-archive the signed binaries (see release.yml for why twice).
+      # Signed as a release is: an unsigned jyn.exe is likely to be blocked on a
+      # managed Windows machine. Sign in place, check, then let dist re-archive
+      # the signed binaries (see release.yml for why twice).
       - name: Sign Windows binaries (Artifact Signing)
         if: ${{ needs.plan.outputs.signing == 'true' && contains(join(matrix.targets, ','), 'windows') }}
         uses: ./.github/actions/sign-windows-exe
@@ -286,9 +272,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Where the builds are, said on the run's page, and which platform is
-  # missing: a run that lacks a platform fails here and names it, and the
-  # artifacts of the platforms that built stay with the run.
+  # Links the builds on the run's page. A missing platform fails the run and is
+  # named; the artifacts of the built platforms stay with the run.
   summary:
     needs:
       - plan

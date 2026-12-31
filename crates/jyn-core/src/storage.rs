@@ -1,12 +1,10 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-//! Workspace storage for jyn.
-//!
-//! Jyn reuses joy-core's `store::read_yaml` (tasks go through `read_task`)
-//! and ID helpers (`item_filename`, `title_hash_suffix`)
-//! to operate on `.jyn/` without duplicating IO logic or requiring changes
-//! to joy-core. See `docs/dev/Architecture.md`.
+//! Workspace storage. Reuses joy-core's `store::read_yaml` (tasks via
+//! `read_task`) and ID helpers (`item_filename`, `title_hash_suffix`) to
+//! operate on `.jyn/` without duplicating IO logic. See
+//! `docs/dev/Architecture.md`.
 
 use std::path::{Path, PathBuf};
 
@@ -25,12 +23,10 @@ pub fn jyn_dir(root: &Path) -> PathBuf {
     root.join(JYN_DIR)
 }
 
-/// Walk up from `start` to the nearest directory that contains a `.jyn/`
-/// subdirectory, and return that directory (the workspace root). Mirrors
-/// how git and joy locate their data dir, so running jyn from a
-/// subdirectory still finds the workspace above it. Returns `None` when
-/// no `.jyn/` exists between `start` and the filesystem root; callers
-/// then fall back to `start` so a first `jyn add` creates `.jyn/` there.
+/// Walk up from `start` to the nearest directory containing `.jyn/` (the
+/// workspace root), as git and joy do. `None` when there is none up to the
+/// filesystem root; callers then use `start`, so a first `jyn add` creates
+/// `.jyn/` there.
 pub fn find_workspace_root(start: &Path) -> Option<PathBuf> {
     let mut dir = Some(start);
     while let Some(d) = dir {
@@ -53,11 +49,9 @@ pub fn ensure_items_dir(root: &Path) -> Result<(), JynError> {
         .map_err(|e| JynError::Other(format!("cannot create {}: {}", dir.display(), e)))
 }
 
-/// A task file from before the due date became the item's `until`
-/// (JOY-02E9-C5) says `due`, or the older `due_date`. It reads as `until`
-/// here, and says `until` when the task is next saved. A file that says
-/// both keeps its `until`. This is the only place that knows the old
-/// words; the job of the migration is the same as joy's item migrations.
+/// A task file that says `due`, or the older `due_date`, reads as `until` and
+/// says `until` when the task is next saved. A file that says both keeps its
+/// `until`. The only place that knows the old words.
 pub fn migrate_due(mut value: Value) -> Value {
     if let Some(map) = value.as_mapping_mut() {
         for old in ["due", "due_date"] {
@@ -134,9 +128,9 @@ pub fn load_tasks(root: &Path) -> Result<Vec<Task>, JynError> {
     Ok(tasks)
 }
 
-/// Find the file for a task ID. Accepts the display short form (`#A1`,
-/// `A1`), the ADR-027 short form (`TODO-00A1`), or the full form
-/// (`TODO-00A1-EA`). Returns an error if the ID is ambiguous or missing.
+/// Find the file for a task ID. Accepts the display short form (`#A1`, `A1`),
+/// the short form (`TODO-00A1`), or the full form (`TODO-00A1-EA`). Returns an
+/// error if the ID is ambiguous or missing.
 pub fn find_task_file(root: &Path, id: &str) -> Result<PathBuf, JynError> {
     let dir = items_dir(root);
     if !dir.is_dir() {
@@ -166,7 +160,6 @@ pub fn find_task_file(root: &Path, id: &str) -> Result<PathBuf, JynError> {
     }
 }
 
-/// Load a single task by its full or short ID.
 pub fn load_task(root: &Path, id: &str) -> Result<Task, JynError> {
     let path = find_task_file(root, id)?;
     read_task(&path)
@@ -193,7 +186,7 @@ pub fn delete_task(root: &Path, id: &str) -> Result<Task, JynError> {
     Ok(task)
 }
 
-/// Generate the next ID in the form `TODO-XXXX-YY` (ADR-027).
+/// Generate the next ID in the form `TODO-XXXX-YY`.
 pub fn next_id(root: &Path, title: &str) -> Result<String, JynError> {
     let suffix = title_hash_suffix(title);
     let dir = items_dir(root);
@@ -233,7 +226,8 @@ mod tests {
         Task::new(id.into(), title.into())
     }
 
-    /// The file of a task from before `until`, by the word it used.
+    /// A task file in the old format, written with the given key for its due
+    /// date.
     fn old_file(dir: &Path, key: &str, date: &str) {
         ensure_items_dir(dir).unwrap();
         let text = format!(
@@ -380,17 +374,15 @@ mod tests {
         let nested = root.join("a").join("b");
         std::fs::create_dir_all(&nested).unwrap();
 
-        // From a nested subdirectory, resolution finds the .jyn/ above.
         let found = find_workspace_root(&nested).unwrap();
-        // tempfile may hand back a symlinked path (e.g. /var -> /private/var
-        // on macOS), so compare canonical forms rather than the raw paths.
+        // tempfile may hand back a symlinked path (e.g. /var -> /private/var on
+        // macOS), so compare canonical forms rather than the raw paths.
         assert_eq!(found.canonicalize().unwrap(), root.canonicalize().unwrap());
     }
 
     #[test]
     fn find_workspace_root_none_when_absent() {
         let dir = tempdir().unwrap();
-        // No .jyn/ anywhere under this fresh temp dir.
         assert!(find_workspace_root(dir.path()).is_none());
     }
 

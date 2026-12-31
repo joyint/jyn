@@ -1,16 +1,13 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-//! Recurrence rules (RFC 5545 RRULE) for jyn tasks.
+//! Recurrence rules (RFC 5545 RRULE). A task stores its rule as an RRULE body
+//! (the part after `RRULE:`, e.g. `FREQ=WEEKLY;BYDAY=MO`) in `Task.recurrence`;
+//! this module validates it and computes the next occurrence via the `rrule`
+//! crate.
 //!
-//! A recurring task stores its rule as an RRULE *body* string (the part
-//! after `RRULE:`, e.g. `FREQ=WEEKLY;BYDAY=MO`) in `Task.recurrence`.
-//! This module validates such strings and computes the next occurrence,
-//! delegating the calendar arithmetic to the `rrule` crate.
-//!
-//! Dates are anchored at UTC midnight: jyn tracks tasks by calendar date
-//! (`NaiveDate`), so the time-of-day and zone are irrelevant here and a
-//! fixed anchor keeps occurrences stable regardless of the user's clock.
+//! Dates are anchored at UTC midnight: tasks are tracked by calendar date, so
+//! time and zone are irrelevant and a fixed anchor keeps occurrences stable.
 
 use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
 use rrule::{RRule, Tz, Unvalidated};
@@ -22,13 +19,10 @@ pub struct RecurrenceError {
     message: String,
 }
 
-/// Translate a human-friendly recurrence input into a validated RRULE
-/// body, ready to store on a task. Accepts the common phrases users
-/// actually type (`daily`, `every Monday`, `every 2 weeks`, `weekdays`,
-/// `monthly on the 1st`), with an optional `for N <unit>` / `for N times`
-/// suffix that becomes `COUNT`. A raw RRULE body (`FREQ=...`) or an
-/// `RRULE:...` line is accepted as a power-user fallback. The returned
-/// string is the RRULE body for storage and is already validated.
+/// Translate a human recurrence input into a validated RRULE body. Accepts
+/// phrases (`daily`, `every Monday`, `every 2 weeks`, `weekdays`, `monthly on
+/// the 1st`) with an optional `for N <unit>` / `for N times` suffix that
+/// becomes `COUNT`, or a raw RRULE body or `RRULE:...` line.
 pub fn parse_input(input: &str) -> Result<String, RecurrenceError> {
     let rule = parse_phrase(input)?;
     validate(&rule)?;
@@ -44,7 +38,6 @@ fn parse_phrase(input: &str) -> Result<String, RecurrenceError> {
     // ASCII lowercase keeps byte offsets equal to `trimmed`, so an index found
     // in `lower_full` is safe to slice `trimmed` with.
     let lower_full = trimmed.to_ascii_lowercase();
-    // Power-user fallback: raw RRULE body, or an `RRULE:...` content line.
     if lower_full.starts_with("freq=") {
         return Ok(trimmed.to_string());
     }
@@ -160,8 +153,6 @@ fn parse_count_phrase(after: &str) -> Option<u32> {
     after.split_whitespace().next()?.parse().ok()
 }
 
-/// Validate an RRULE body string. Returns `Ok(())` when the rule parses
-/// and builds, otherwise a [`RecurrenceError`] describing the problem.
 pub fn validate(rule: &str) -> Result<(), RecurrenceError> {
     // A reference anchor is only needed to surface build-time validation
     // errors; the specific date does not affect whether a rule is valid.
@@ -170,21 +161,18 @@ pub fn validate(rule: &str) -> Result<(), RecurrenceError> {
     build_set_date(rule, reference).map(|_| ())
 }
 
-/// Compute the next occurrence strictly after `after`, for a rule whose
-/// series is anchored at `anchor` (typically the task's current due
-/// date). Returns `Ok(None)` when the series has no further occurrence
-/// (e.g. an exhausted `COUNT`/`UNTIL`).
+/// Next occurrence strictly after `after` for a series anchored at `anchor`
+/// (typically the current due). `Ok(None)` when none remains (e.g. exhausted
+/// `COUNT`/`UNTIL`).
 pub fn next_occurrence(
     rule: &str,
     anchor: NaiveDate,
     after: NaiveDate,
 ) -> Result<Option<NaiveDate>, RecurrenceError> {
     let set = build_set_date(rule, anchor)?;
-    // `RRuleSet::after` is inclusive of an exact match, so ask for two and
-    // take the first occurrence whose date is strictly greater than
-    // `after`. Anchor occurrences are at a fixed midnight, so there is at
-    // most one per day and two results always cover the equal-plus-next
-    // case (and the exhausted case yields none).
+    // `RRuleSet::after` includes an exact match, so ask for two and take the
+    // first strictly greater than `after`. Occurrences sit at a fixed midnight,
+    // at most one per day, so two results cover the equal-plus-next case.
     let result = set.after(at_utc_midnight(after)).all(2);
     Ok(result
         .dates
@@ -193,9 +181,9 @@ pub fn next_occurrence(
         .find(|d| *d > after))
 }
 
-/// Datetime-aware variant for time-bearing series (e.g. `FREQ=HOURLY`).
-/// The anchor and bound are explicit UTC datetimes, so sub-day recurrence
-/// works without collapsing onto a calendar day.
+/// Datetime-aware variant for time-bearing series (e.g. `FREQ=HOURLY`): the
+/// anchor and bound are explicit UTC datetimes, so sub-day recurrence does not
+/// collapse onto a calendar day.
 pub fn next_occurrence_at(
     rule: &str,
     anchor: DateTime<Utc>,
@@ -210,8 +198,8 @@ pub fn next_occurrence_at(
         .find(|dt| *dt > after))
 }
 
-/// Parse an RRULE body and build its set anchored at `anchor` (date-only,
-/// UTC midnight).
+/// Parse an RRULE body and build its set anchored at `anchor` (date-only, UTC
+/// midnight).
 fn build_set_date(rule: &str, anchor: NaiveDate) -> Result<rrule::RRuleSet, RecurrenceError> {
     let parsed: RRule<Unvalidated> = rule.parse().map_err(|e| err(rule, e))?;
     parsed
@@ -219,19 +207,15 @@ fn build_set_date(rule: &str, anchor: NaiveDate) -> Result<rrule::RRuleSet, Recu
         .map_err(|e| err(rule, e))
 }
 
-/// Parse an RRULE body and build its set anchored at a specific UTC datetime.
 fn build_set_at(rule: &str, anchor: DateTime<Utc>) -> Result<rrule::RRuleSet, RecurrenceError> {
     let parsed: RRule<Unvalidated> = rule.parse().map_err(|e| err(rule, e))?;
     parsed.build(to_rrule_tz(anchor)).map_err(|e| err(rule, e))
 }
 
-/// Convert a chrono `DateTime<Utc>` into the `rrule` crate's tz-wrapped
-/// `DateTime<Tz>` (UTC).
 fn to_rrule_tz(dt: DateTime<Utc>) -> DateTime<Tz> {
     Tz::UTC.from_utc_datetime(&dt.naive_utc())
 }
 
-/// Anchor a calendar date at UTC midnight as an `rrule` datetime.
 fn at_utc_midnight(date: NaiveDate) -> DateTime<Tz> {
     Tz::UTC.from_utc_datetime(&date.and_time(NaiveTime::MIN))
 }
@@ -298,7 +282,6 @@ mod tests {
     #[test]
     fn next_occurrence_exhausted_series_is_none() {
         let anchor = d(2026, 4, 14);
-        // Only one occurrence (the anchor); nothing strictly after it.
         assert_eq!(
             next_occurrence("FREQ=DAILY;COUNT=1", anchor, anchor).unwrap(),
             None
@@ -307,7 +290,7 @@ mod tests {
 
     #[test]
     fn parse_input_does_not_panic_on_chars_that_change_length_when_lowercased() {
-        // 'İ' is 2 bytes and lowercases to 3, which shifted the ' for ' index.
+        // 'İ' is 2 bytes and lowercases to 3, which shifts the ' for ' index.
         assert!(parse_input("İİ for 3").is_err());
         assert!(parse_input("İ weekly for 3").is_err());
     }
@@ -324,7 +307,6 @@ mod tests {
         assert_eq!(parse_input("monthly").unwrap(), "FREQ=MONTHLY");
         assert_eq!(parse_input("yearly").unwrap(), "FREQ=YEARLY");
         assert_eq!(parse_input("hourly").unwrap(), "FREQ=HOURLY");
-        // Surrounding whitespace and casing are forgiven.
         assert_eq!(parse_input("  Daily ").unwrap(), "FREQ=DAILY");
     }
 

@@ -1,12 +1,9 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-//! User configuration for jyn.
-//!
-//! Layout mirrors joy-cli's config: YAML files at two locations, merged
-//! at load time with a deep-merge. Strict schema via `deny_unknown_fields`
-//! at every level so that typos in `jyn config set` are reported instead
-//! of silently written.
+//! User configuration: YAML files at two locations, deep-merged at load. Strict
+//! schema (`deny_unknown_fields`) so typos in `jyn config set` are reported,
+//! not written.
 //!
 //! Layers, highest precedence last:
 //!   1. code defaults (`Config::default()`)
@@ -116,11 +113,9 @@ fn read_yaml_value(path: &Path) -> Option<serde_json::Value> {
     Some(value)
 }
 
-/// Fully resolved, typed config: defaults merged with global + local.
-///
-/// If no project root exists, defaults and global are still honoured.
-/// A malformed file is reported on stderr and the offending layer is
-/// skipped, falling through to lower-precedence layers.
+/// Fully resolved, typed config: defaults merged with global and local. Without
+/// a project root, defaults and global still apply. A malformed file is
+/// reported on stderr and its layer skipped.
 pub fn load_config() -> Config {
     let merged = load_config_value();
     match serde_json::from_value(merged) {
@@ -132,7 +127,7 @@ pub fn load_config() -> Config {
     }
 }
 
-/// Untyped merged view across all layers, suitable for `jyn config` display.
+/// Untyped merged view across all layers, for `jyn config` display.
 pub fn load_config_value() -> serde_json::Value {
     let mut merged: serde_json::Value = serde_json::to_value(Config::default()).unwrap_or_default();
 
@@ -148,8 +143,8 @@ pub fn load_config_value() -> serde_json::Value {
     merged
 }
 
-/// Only the user-set overrides (global + local), without defaults. Used to
-/// mark which values are at their default vs. set by the user.
+/// Only the user-set overrides (global + local), without defaults. Marks which
+/// values are at their default.
 pub fn load_personal_config_value() -> serde_json::Value {
     let mut merged = serde_json::json!({});
 
@@ -165,11 +160,9 @@ pub fn load_personal_config_value() -> serde_json::Value {
     merged
 }
 
-/// Returns cwd if it contains a `.jyn/` directory, else `None`.
-///
-/// jyn's task model is per-cwd (no walking up), and config follows the
-/// same rule for consistency: the local config layer corresponds to
-/// exactly the `.jyn/` directory a user sees when they `ls` their cwd.
+/// Returns cwd if it contains a `.jyn/` directory, else `None`. The task model
+/// is per-cwd (no walking up) and config follows the same rule: the local
+/// config layer is exactly the `.jyn/` directory a user sees in their cwd.
 pub fn current_project_root() -> Option<PathBuf> {
     let cwd = std::env::current_dir().ok()?;
     if crate::storage::jyn_dir(&cwd).is_dir() {
@@ -221,15 +214,13 @@ pub fn set_nested(
     Ok(())
 }
 
-/// Render a short "expected X" hint for a dotted key, derived from the
-/// schema rather than a hand-maintained list. Returns `None` for unknown
-/// keys.
+/// Render a short "expected X" hint for a dotted key, derived from the schema.
+/// `None` for unknown keys.
 pub fn field_hint(key: &str) -> Option<String> {
     let defaults = serde_json::to_value(Config::default()).ok()?;
 
-    // Probe enum variants by trying string values against the full
-    // Config round-trip. This surfaces Category variants without
-    // hard-coding them here.
+    // Probe enum variants by trying string values against the full Config
+    // round-trip, so Category variants are not hard-coded here.
     let candidates = probe_string_field(key);
     if !candidates.is_empty() {
         return Some(format!("allowed values: {}", candidates.join(", ")));

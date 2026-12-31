@@ -1,10 +1,8 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-//! `jyn config` subcommand - read, inspect, and write the user config.
-//!
-//! Layout mirrors joy-cli's config command. Write location resolution is
-//! jyn-specific: see [`resolve_write_target`].
+//! `jyn config`: read, inspect and write the user config. Write location
+//! resolution is jyn-specific: see [`resolve_write_target`].
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,8 +56,6 @@ pub fn run(args: ConfigArgs) -> Result<()> {
         Some(ConfigCommand::Set(a)) => set_value(&a.key, &a.value, a.global, a.local),
     }
 }
-
-// -- list --------------------------------------------------------------------
 
 fn show_all() -> Result<()> {
     let value = cfg::load_config_value();
@@ -142,12 +138,11 @@ fn has_key(value: &serde_json::Value, path: &[&str]) -> bool {
     true
 }
 
-// -- get ---------------------------------------------------------------------
-
 fn get_value(key: &str) -> Result<()> {
     let value = cfg::load_config_value();
     let Some(result) = cfg::navigate(&value, key) else {
-        // Silent exit 1 so scripts can branch on presence without parsing stderr.
+        // Silent exit 1 so scripts can branch on presence without parsing
+        // stderr.
         std::process::exit(1);
     };
 
@@ -163,8 +158,6 @@ fn get_value(key: &str) -> Result<()> {
     }
     Ok(())
 }
-
-// -- set ---------------------------------------------------------------------
 
 enum WriteTarget {
     Local(PathBuf),
@@ -202,7 +195,6 @@ fn resolve_write_target(global_flag: bool, local_flag: bool) -> Result<WriteTarg
         return Ok(WriteTarget::Local(cfg::local_config_path(&cwd)));
     }
 
-    // No flag: auto-pick.
     if let Some(root) = cfg::current_project_root() {
         return Ok(WriteTarget::Local(cfg::local_config_path(&root)));
     }
@@ -222,7 +214,6 @@ fn set_value(key: &str, raw_value: &str, global_flag: bool, local_flag: bool) ->
     let target = resolve_write_target(global_flag, local_flag)?;
     let path = target.path().to_path_buf();
 
-    // Read existing file or start empty.
     let mut value: serde_json::Value = if path.is_file() {
         let content =
             fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
@@ -239,7 +230,7 @@ fn set_value(key: &str, raw_value: &str, global_flag: bool, local_flag: bool) ->
     let parsed = parse_value(raw_value);
     cfg::set_nested(&mut value, key, parsed).map_err(anyhow::Error::msg)?;
 
-    // Validate via YAML round-trip through the typed Config so that
+    // Validate by a YAML round-trip through the typed Config:
     // `deny_unknown_fields` catches typos, and scalar-type mismatches are
     // reported with a schema-derived hint.
     let yaml = serde_yaml_ng::to_string(&value)?;
@@ -254,7 +245,6 @@ fn set_value(key: &str, raw_value: &str, global_flag: bool, local_flag: bool) ->
         bail!("'{key}' is not a known config key or '{raw_value}' has the wrong type");
     }
 
-    // Ensure parent dir exists (auto-create `.jyn/` or `~/.config/jyn/` on demand).
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .with_context(|| format!("cannot create {}", parent.display()))?;

@@ -1,14 +1,10 @@
 // Copyright (c) 2026 Joydev GmbH (joydev.com)
 // SPDX-License-Identifier: MIT
 
-//! Short-form ID rendering and input parsing per JOT-002F-4D.
-//!
-//! Full IDs follow joy-core's ADR-027 scheme: `TODO-XXXX-YY`. For display
-//! the tool shows only the middle counter without the acronym prefix,
-//! leading zeros, or the title-hash suffix: `TODO-00A1-EA` -> `#A1`.
-//! When two tasks in the same workspace share a counter (rare, caused by
-//! concurrent adds on different devices before sync), the affected rows
-//! keep the suffix so they remain addressable: `#A1-EA`, `#A1-7F`.
+//! Short-form ID rendering and input parsing. Full IDs are `TODO-XXXX-YY`;
+//! display shows only the middle counter without prefix, leading zeros or hash
+//! suffix (`TODO-00A1-EA` -> `#A1`). Rows whose counters collide (concurrent
+//! adds on different devices before sync) keep the suffix: `#A1-EA`, `#A1-7F`.
 
 use std::collections::HashMap;
 
@@ -37,8 +33,8 @@ fn strip_leading_zeros(hex: &str) -> String {
     }
 }
 
-/// Render a short display ID for a single full ID, without disambiguation.
-/// Use `format_ids` when rendering a list where collisions must be handled.
+/// Short display ID for a single full ID, without disambiguation. Use
+/// `format_ids` for a list where collisions must be handled.
 pub fn short_id(full: &str) -> String {
     let (counter, _) = split_full_id(full);
     format!("#{}", strip_leading_zeros(counter))
@@ -74,13 +70,10 @@ pub fn format_ids(full_ids: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// Normalize any of `#A1`, `A1`, `a1`, `TODO-00A1`, `TODO-00A1-EA`,
-/// `#A1-EA` to a form `find_task_file` understands (uppercase, with
-/// `TODO-` prefix and 4-digit counter).
-///
-/// Pass-through for anything that does not look like a short or full ID;
-/// callers get the original string back and downstream lookup fails with
-/// the normal "not found" diagnostic.
+/// Normalize `#A1`, `A1`, `a1`, `TODO-00A1`, `TODO-00A1-EA`, `#A1-EA` to the
+/// form `find_task_file` understands (uppercase, `TODO-` prefix, 4-digit
+/// counter). Anything that does not look like an ID passes through unchanged,
+/// so lookup fails with the normal "not found".
 pub fn normalize_id_input(raw: &str) -> String {
     let trimmed = raw.trim().trim_start_matches('#');
 
@@ -168,8 +161,8 @@ mod tests {
 
     #[test]
     fn normalize_passes_through_nonsense() {
-        // Out-of-range hex / non-hex stays untouched; find_task_file will
-        // return a clean "not found" diagnostic.
+        // Out-of-range hex and non-hex stay untouched; find_task_file returns a
+        // clean "not found" diagnostic.
         assert_eq!(normalize_id_input("GGGGG"), "GGGGG");
         assert_eq!(normalize_id_input("12345"), "12345");
     }

@@ -14,27 +14,20 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-Dwarnings"
 
-# Read-only access is enough.
 permissions:
   contents: read
 
-# jyn uses [patch.crates-io] joy-core = { path = "../joy/crates/joy-core" }
-# so local builds resolve joy-core from the umbrella checkout. For the
-# standalone CI run, we clone joyint/joy and joyint/crypt into sibling
-# directories so the patch path resolves and joy-core's transitive
-# joy-crypt path dependency is satisfied. On GitHub both repos are
-# public and no PAT is needed; on a private mirror (internal Gitea)
-# the siblings are private too, so the checkouts use the
-# ORG_READ_TOKEN org secret when present and fall back to the
-# default token otherwise.
+# jyn patches joy-core to a sibling path, and joy-core path-depends on
+# joy-crypt, so CI clones joyint/joy and joyint/crypt as siblings. The checkouts
+# use the ORG_READ_TOKEN org secret when present (private mirror), else the
+# default token.
 
 jobs:
   fmt:
     name: Format
     runs-on: ubuntu-latest
-    # The nightly schedule is for the end-to-end tests. Every job of the
-    # per-push gate needs this one, and a skipped job skips what needs
-    # it, so this single condition keeps the gate off the nightly run.
+    # Every per-push gate job needs this one, and a skipped job skips its
+    # dependents, so this condition keeps the gate off the nightly run.
     if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v4
@@ -89,9 +82,8 @@ jobs:
       - run: just lint
         working-directory: jyn
 
-  # The unit and component tests with the coverage summary (`just test`,
-  # CONTRIBUTING.md, Testing). Each case runs under cargo-nextest in a
-  # process of its own.
+  # Unit and component tests with the coverage summary (`just test`); each case
+  # runs in its own process under cargo-nextest.
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -152,11 +144,9 @@ jobs:
       - run: cargo build --workspace
         working-directory: jyn
 
-  # The unit and component tests on every system jyn ships for: nightly
-  # and on demand. A push tests Linux (job test).
-  # macOS is the Intel runner here and in the end-to-end jobs: GitHub's
-  # arm64 pool left jobs without a runner until it cancelled them, as it
-  # did with the builds (dist-workspace.toml).
+  # Unit and component tests on every shipped system, nightly and on demand (a
+  # push tests Linux, job test). macOS is the Intel runner: GitHub's arm64 pool
+  # can leave jobs without a runner until they are cancelled.
   test-nightly:
     name: Test (nightly, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -207,7 +197,7 @@ jobs:
       matrix:
         group: [bats, install]
         os: [ubuntu-latest, macos-15-intel, windows-latest]
-        # `just release` is a tool of the people who release, on Linux
+        # `just release` is for releasers and runs on Linux only.
         include:
           - group: release
             os: ubuntu-latest
@@ -244,8 +234,8 @@ jobs:
           bin="$HOME/.bats/bin"
           if command -v cygpath >/dev/null; then bin=$(cygpath -w "$bin"); fi
           echo "$bin" >> "$GITHUB_PATH"
-      # nfpm (the release's version, checked against its checksums) and rpm
-      # for the package check of the install group.
+      # nfpm (release version, checked against its checksums) and rpm for the
+      # package check of the install group.
       - if: matrix.group == 'install' && runner.os == 'Linux'
         name: Install nfpm and rpm
         env:

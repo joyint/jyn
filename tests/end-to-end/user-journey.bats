@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# End-to-end user journey for the minimal jyn CLI.
-# Covers: capture -> list -> remove, the no-args-equals-ls shortcut,
-# and JOT-002F-4D short-form ID display with adaptive disambiguation.
+# End-to-end user journey for the minimal jyn CLI: capture, list, remove, the
+# no-args-equals-ls shortcut, and short-form ID display with adaptive
+# disambiguation.
 
 load setup
 
@@ -13,16 +13,13 @@ load setup
 }
 
 @test "user journey: add, list, remove one task" {
-    # Capture
     run jyn add "Buy milk"
     [ "$status" -eq 0 ]
     [[ "$output" == *"added"*"#1"*"Buy milk"* ]]
 
-    # YAML on disk uses full ADR-027 ID
     [ -d ".jyn/items" ]
     ls .jyn/items/*.yaml | grep -q "TODO-0001-.*-buy-milk"
 
-    # List (explicit) shows short form and table frame
     run jyn ls
     [ "$status" -eq 0 ]
     [[ "$output" == *"ID"*"TITLE"* ]]
@@ -31,17 +28,14 @@ load setup
     [[ "$output" == *"1 task"* ]]
     [[ "$output" != *"TODO-"* ]]
 
-    # Default (no subcommand) matches ls
     run jyn
     [ "$status" -eq 0 ]
     [[ "$output" == *"Buy milk"* ]]
 
-    # Remove by short form
     run jyn rm "#1"
     [ "$status" -eq 0 ]
     [[ "$output" == *"removed"*"#1"*"Buy milk"* ]]
 
-    # Empty again -- last task removed, welcome block returns
     run jyn
     [ "$status" -eq 0 ]
     [[ "$output" == *"No tasks yet"* ]]
@@ -61,7 +55,6 @@ load setup
     [[ "$first_row" == "#1"*"First"* ]]
     [[ "$last_row"  == "#3"*"Third"* ]]
 
-    # Footer reports the count.
     [[ "$output" == *"3 tasks"* ]]
 }
 
@@ -70,12 +63,10 @@ load setup
     [ "$status" -eq 0 ]
     [[ "$output" == *"#1"*"this is a test"* ]]
 
-    # Quoting still works for titles that need it (e.g. shell metacharacters).
     run jyn add "Review PR 42"
     [ "$status" -eq 0 ]
     [[ "$output" == *"#2"*"Review PR 42"* ]]
 
-    # Listing shows both with their original text intact.
     run jyn
     [[ "$output" == *"this is a test"* ]]
     [[ "$output" == *"Review PR 42"*  ]]
@@ -86,17 +77,14 @@ load setup
     jyn add "Bare hex"     >/dev/null
     jyn add "Full ADR-027" >/dev/null
 
-    # Short display form with hash
     run jyn rm "#1"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Short form"* ]]
 
-    # Bare counter (no leading hash)
     run jyn rm 2
     [ "$status" -eq 0 ]
     [[ "$output" == *"Bare hex"* ]]
 
-    # Short ADR-027 form
     run jyn rm TODO-0003
     [ "$status" -eq 0 ]
     [[ "$output" == *"Full ADR-027"* ]]
@@ -126,23 +114,19 @@ load setup
 }
 
 @test "add: flags may follow the title words" {
-    # Flag after bare multi-word title.
     run jyn add this is cool --until today
     [ "$status" -eq 0 ]
     [[ "$output" == *"this is cool"*"today"* ]]
     [[ "$output" != *"--until today"*              ]]
 
-    # Flag after quoted title plus another flag.
     run jyn add "this is also cool" --until today --tag work
     [ "$status" -eq 0 ]
     [[ "$output" == *"this is also cool"*"today"*"#work"* ]]
 
-    # Flag, title, flag.
     run jyn add --until today my chore --tag home
     [ "$status" -eq 0 ]
     [[ "$output" == *"my chore"*"today"*"#home"* ]]
 
-    # Titles land in YAML without the flag tokens.
     ! grep -RlF -- "--until today" .jyn/items
 }
 
@@ -151,11 +135,10 @@ load setup
     [ "$status" -eq 0 ]
     [[ "$output" == *"added"*"#1"*"Review PR 42"*"today"*"#work"* ]]
 
-    # YAML carries all fields. The due date is the item's `until` since
-    # JOY-02E9-C5; files from before say `due` or `due_date` and still load.
+    # YAML carries all fields. The due date is the item's `until`; files that
+    # say `due` or `due_date` still load.
     yaml=$(ls .jyn/items/TODO-0001-*.yaml)
     grep -q "priority: high" "$yaml"
-    # the until date is the item's `until` (JOY-02E9-C5)
     grep -q "^until:"        "$yaml"
     grep -q "^tags:"         "$yaml"
     grep -qF -- "- work"     "$yaml"
@@ -185,10 +168,8 @@ load setup
     jyn add --tag work --tag urgent -a claude@joy Review PR >/dev/null
     run jyn
     [ "$status" -eq 0 ]
-    # Header lists TITLE before ASSIGNEE before TAGS.
     header=$(echo "$output" | grep -E "^ID")
     [[ "$header" == *"TITLE"*"ASSIGNEE"*"TAGS"* ]]
-    # Tags rendered without '#'.
     row=$(echo "$output" | grep "Review PR")
     [[ "$row" == *"claude@joy"*"work urgent"* ]]
     [[ "$row" != *"#work"* ]]
@@ -234,26 +215,22 @@ load setup
     [[ "$output" != *"PRIORITY"* ]]
     [[ "$output" != *"PRIO"* ]]
 
-    # Long default: full spelling, header 'PRIORITY'.
     jyn add -p extreme ohohooo >/dev/null
     run jyn
     [[ "$output" == *"PRIORITY"* ]]
     [[ "$output" == *"extreme"*  ]]
 
-    # --short: three-letter labels, header 'PRIO'.
     run jyn --short
     [[ "$output" == *"PRIO"* ]]
     [[ "$output" != *"PRIORITY"* ]]
     [[ "$output" == *"ext"* ]]
     [[ "$output" != *"extreme"* ]]
 
-    # Status lines mirror the mode.
     run jyn add -p high fix a bug
     [[ "$output" == *"fix a bug"*"high"* ]]
     run jyn --short add -p critical urgent cleanup
     [[ "$output" == *"urgent cleanup"*"crt"* ]]
 
-    # Medium stays silent either way.
     run jyn add plain task
     [[ "$output" != *"medium"* ]]
     run jyn --short add plain task
@@ -265,20 +242,17 @@ load setup
     jyn add --until tomorrow   Can wait     >/dev/null
     jyn add --until 2020-01-01 Long overdue >/dev/null
 
-    # Long default
     run jyn
     [[ "$output" == *"today"*    ]]
     [[ "$output" == *"tomorrow"* ]]
     [[ "$output" == *"overdue"*  ]]
 
-    # --short flag
     run jyn --short
     [[ "$output" == *"tod"* ]]
     [[ "$output" == *"tmw"* ]]
     [[ "$output" != *"today"* ]]
     [[ "$output" != *"tomorrow"* ]]
 
-    # JYN_SHORT env var
     JYN_SHORT=1 run jyn
     [[ "$output" == *"tod"* ]]
     [[ "$output" != *"today"* ]]
@@ -294,7 +268,6 @@ load setup
     [[ "$output" == *"Review PR"*       ]]
     [[ "$output" != *"Wash the car"*    ]]
 
-    # AND semantics: --tag work --tag urgent only matches tasks with both.
     run jyn ls --tag work --tag urgent
     [[ "$output" == *"Fix prod outage"* ]]
     [[ "$output" != *"Review PR"*       ]]
@@ -314,7 +287,7 @@ load setup
 }
 
 @test "add rejects unknown --until values" {
-    # 'friday' and '+3d' are valid (JOT-0032-69); 'someday' is not.
+    # 'friday' and '+3d' are valid; 'someday' is not.
     run jyn add --until someday Book dentist
     [ "$status" -ne 0 ]
     [[ "$output" == *"cannot read the date"* ]]
@@ -338,7 +311,6 @@ load setup
     jyn add "Buy milk" >/dev/null
     run jyn --color=never
     [ "$status" -eq 0 ]
-    # No ESC (0x1b) bytes anywhere in the output.
     [[ "$output" != *$'\x1b'* ]]
 }
 
@@ -346,7 +318,6 @@ load setup
     jyn add "Buy milk" >/dev/null
     run jyn --color=always
     [ "$status" -eq 0 ]
-    # At least one ESC byte present.
     [[ "$output" == *$'\x1b'* ]]
 }
 
@@ -364,16 +335,12 @@ load setup
 
     run jyn show 1
     [ "$status" -eq 0 ]
-    # Top band carries both IDs.
     [[ "$output" == *"#1"*"TODO-0001-"* ]]
-    # Top band carries classification + tags.
     [[ "$output" == *"Prio:"*"high"*       ]]
     [[ "$output" == *"Tags:"*"shopping"*   ]]
-    # Middle band carries title + due + description.
     [[ "$output" == *"Title:"*"Buy groceries"* ]]
     [[ "$output" == *"Until:"*"today"*           ]]
     [[ "$output" == *"Description:"*"Organic"* ]]
-    # Bottom band carries timestamps.
     [[ "$output" == *"Created:"* ]]
     [[ "$output" == *"Updated:"* ]]
 }
@@ -417,7 +384,6 @@ load setup
     [[ "$output" != *"initial"*                    ]]
     [[ "$output" == *"Description:"*"Re-scoped"*   ]]
 
-    # Filename follows the new title slug, not the old one.
     ls .jyn/items/TODO-0001-*organic-stuff*.yaml >/dev/null
     ! ls .jyn/items/TODO-0001-*-buy-stuff*.yaml 2>/dev/null
 }
@@ -443,14 +409,12 @@ load setup
     run jyn show 1
     [[ "$output" == *"Assignee:"*"horst@example.com"* ]]
 
-    # Edit adds a second assignee.
     run jyn edit 1 --assign claude@joy
     [ "$status" -eq 0 ]
     run jyn show 1
     [[ "$output" == *"horst@example.com"* ]]
     [[ "$output" == *"claude@joy"*        ]]
 
-    # Unassign removes one but keeps the other.
     run jyn edit 1 --unassign horst@example.com
     run jyn show 1
     [[ "$output" != *"horst@example.com"* ]]
@@ -485,7 +449,7 @@ load setup
     [ "$status" -eq 0 ]
     header=$(echo "$output" | grep -E "^ID")
     [[ "$header" == *"TITLE"*"DESC"* ]]
-    # Counts appear (chars, not including the quotes).
+    # Counts are chars, not including the quotes.
     [[ "$output" == *"5"*  ]]
     [[ "$output" == *"16"* ]]
 }
@@ -504,17 +468,14 @@ load setup
     [ "$status" -eq 0 ]
     [[ "$output" == *"closed"*"#1"*"first"* ]]
 
-    # 'done' alias reaches the same handler.
     run jyn done 2
     [ "$status" -eq 0 ]
     [[ "$output" == *"closed"*"#2"*"second"* ]]
 
-    # Status and timestamp land on disk.
     yaml=$(ls .jyn/items/TODO-0001-*.yaml)
     grep -q "status: closed" "$yaml"
     grep -q "closed_at:"     "$yaml"
 
-    # show footer carries Closed:
     run jyn show 1
     [[ "$output" == *"Closed:"* ]]
 }
@@ -538,23 +499,19 @@ load setup
     jyn add to hide >/dev/null
     jyn archive 2 >/dev/null
 
-    # Default ls hides archived.
     run jyn
     [[ "$output" == *"active one"* ]]
     [[ "$output" != *"to hide"*    ]]
     [[ "$output" == *"1 task"*     ]]
 
-    # --all surfaces archived with strikethrough styling (in color mode).
     run jyn ls --all
     [[ "$output" == *"active one"* ]]
     [[ "$output" == *"to hide"*    ]]
 
-    # --archived shows only archived.
     run jyn ls --archived
     [[ "$output" != *"active one"* ]]
     [[ "$output" == *"to hide"*    ]]
 
-    # show footer carries Archived:
     run jyn show 2
     [[ "$output" == *"Archived:"* ]]
 }
@@ -571,7 +528,6 @@ load setup
     run jyn
     [[ "$output" == *"revived item"* ]]
 
-    # archived_at cleared on disk.
     yaml=$(ls .jyn/items/TODO-0001-*.yaml)
     ! grep -q "archived_at:" "$yaml"
     ! grep -q "^archived: true" "$yaml"
@@ -603,22 +559,17 @@ load setup
     run jyn
     [ "$status" -eq 0 ]
     rows=$(echo "$output" | grep -E "^#")
-    # The eighth and final row must be the closed one.
     last_row=$(echo "$rows" | tail -1)
     [[ "$last_row" == *"h-will-be-closed"* ]]
 
-    # First row = overdue (strongest urgency).
     first_row=$(echo "$rows" | sed -n '1p')
     [[ "$first_row" == *"c-overdue"* ]]
 
-    # Second row = today with higher priority before today with default.
     second=$(echo "$rows" | sed -n '2p')
     third=$(echo "$rows" | sed -n '3p')
     [[ "$second" == *"e-today-high"*    ]]
     [[ "$third"  == *"d-today-default"* ]]
 
-    # Within no-date bucket, extreme > low.
-    # Find the position of the two no-date rows.
     ex_pos=$(echo "$rows" | grep -n "b-nodate-extreme" | cut -d: -f1)
     lo_pos=$(echo "$rows" | grep -n "a-nodate-low"     | cut -d: -f1)
     [ "$ex_pos" -lt "$lo_pos" ]
@@ -631,17 +582,14 @@ load setup
     jyn add to-hide             >/dev/null
     jyn archive 4               >/dev/null
 
-    # jyn -a: archived surfaces.
     run jyn -a
     [[ "$output" == *"to-hide"* ]]
 
-    # jyn --sort title: alphabetical.
     run jyn --sort title
     rows=$(echo "$output" | grep -E "^#")
     [[ $(echo "$rows" | sed -n '1p') == *"alpha"* ]]
     [[ $(echo "$rows" | sed -n '3p') == *"zebra"* ]]
 
-    # jyn --tag x: tag filter.
     run jyn --tag x
     [[ "$output" == *"beta"*  ]]
     [[ "$output" != *"alpha"* ]]
@@ -653,24 +601,20 @@ load setup
     jyn add --until 2026-06-01 beta >/dev/null
     jyn add -p extreme charlie  >/dev/null
 
-    # priority: extreme first, low last
     run jyn --sort priority
     rows=$(echo "$output" | grep -E "^#")
     [[ $(echo "$rows" | sed -n '1p') == *"charlie"* ]]
     [[ $(echo "$rows" | sed -n '4p') == *"zebra"*   ]]
 
-    # title + reverse: z first
     run jyn --sort title -r
     rows=$(echo "$output" | grep -E "^#")
     [[ $(echo "$rows" | sed -n '1p') == *"zebra"* ]]
 
-    # created: insertion order
     run jyn --sort created
     rows=$(echo "$output" | grep -E "^#")
     [[ $(echo "$rows" | sed -n '1p') == *"zebra"*  ]]
     [[ $(echo "$rows" | sed -n '4p') == *"charlie"* ]]
 
-    # until: beta has a date, others fall to the end
     run jyn --sort until
     rows=$(echo "$output" | grep -E "^#")
     [[ $(echo "$rows" | sed -n '1p') == *"beta"* ]]
@@ -681,8 +625,8 @@ load setup
     run jyn l
     [[ "$output" == *"prefix add"* ]]
 
-    # 'c' is an explicit alias for close (close vs config prefix would
-    # otherwise be ambiguous).
+    # 'c' is an explicit alias for close (close vs config prefix would otherwise
+    # be ambiguous).
     run jyn c 1
     [ "$status" -eq 0 ]
     [[ "$output" == *"closed"* ]]
@@ -695,21 +639,21 @@ load setup
     [ "$status" -eq 0 ]
     [[ "$output" == *"archived"* ]]
 
-    # 'un' is unambiguous (only 'unarchive' starts with it; 'update'
-    # starts with 'up').
+    # 'un' is unambiguous (only 'unarchive' starts with it; 'update' starts with
+    # 'up').
     run jyn un 1
     [ "$status" -eq 0 ]
     [[ "$output" == *"unarchived"* ]]
 
-    # 'u' is now ambiguous (unarchive vs update) -- clap errors cleanly.
+    # 'u' is ambiguous (unarchive vs update): clap errors cleanly.
     run jyn u 1
     [ "$status" -ne 0 ]
 
-    # 'r' is ambiguous (reopen vs rm) -- clap errors cleanly.
+    # 'r' is ambiguous (reopen vs rm): clap errors cleanly.
     run jyn r 1
     [ "$status" -ne 0 ]
 
-    # 'co' is ambiguous (close vs config) -- clap errors cleanly.
+    # 'co' is ambiguous (close vs config): clap errors cleanly.
     run jyn co 1
     [ "$status" -ne 0 ]
 }
@@ -718,29 +662,26 @@ load setup
     jyn add short >/dev/null
     jyn add another quick thing >/dev/null
 
-    # Wide terminal: table should be ~32 chars (ID + TITLE with 5-space
+    # Wide terminal: the table is about 32 chars (ID + TITLE with a 5-space
     # buffer after the longest title), not stretched to 200.
     run env COLUMNS=200 jyn --color=never
-    # Separator must be far shorter than 200.
     sep_len=$(echo "$output" | grep -m1 "^-" | awk '{print length}')
     [ "$sep_len" -lt 60 ]
-    # No truncation with plenty of room.
     [[ "$output" != *"..."* ]]
 
-    # Narrow terminal: title gets '...' plus 2-space buffer before the
+    # Narrow terminal: the title gets '...' plus a 2-space buffer before the
     # next column (here no other columns, so just the truncation).
     jyn add "This title is far too long for a narrow 30-column terminal" >/dev/null
     run env COLUMNS=30 jyn --color=never
     [[ "$output" == *"..."* ]]
-    # The separator on narrow mode runs the full terminal width.
     sep_len=$(echo "$output" | grep -m1 "^-" | awk '{print length}')
     [ "$sep_len" -eq 30 ]
 }
 
 @test "collision: same counter from two sources shows expanded form" {
-    # Simulate a post-sync state: two YAML files with the same counter
-    # but different title-hash suffixes (what would happen if two
-    # devices concurrently created task 1 before sync).
+    # Simulate a post-sync state: two YAML files with the same counter but
+    # different title-hash suffixes (two devices concurrently created task 1
+    # before sync).
     mkdir -p .jyn/items
     cat > .jyn/items/TODO-0001-EA-review-pr.yaml <<'YAML'
 id: TODO-0001-EA
@@ -768,31 +709,27 @@ YAML
 
     run jyn ls
     [ "$status" -eq 0 ]
-    # Colliding rows must show the suffix; the non-colliding row stays short.
     [[ "$output" == *"#1-EA"* ]]
     [[ "$output" == *"#1-7F"* ]]
     [[ "$output" == *"#2"*   ]]
     [[ "$output" != *"#2-"*  ]]
 
-    # Ambiguous short input is rejected, but with a useful hint.
     run jyn rm "#1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"ambiguous"* ]]
 
-    # Disambiguated input works.
     run jyn rm "#1-EA"
     [ "$status" -eq 0 ]
     [[ "$output" == *"removed"* ]]
 
-    # After removal the remaining #1 is unique again and displays short.
     run jyn ls
     [[ "$output" == *"#1"* ]]
     [[ "$output" != *"#1-"* ]]
 }
 
 @test "help advertises the bare short ID, not an unquoted # form" {
-    # An unquoted # starts a comment in bash/zsh/PowerShell, so help must
-    # not showcase an invocation the shell would swallow. JYN-0011-08.
+    # An unquoted # starts a comment in bash/zsh/PowerShell, so help must not
+    # showcase an invocation the shell would swallow.
     run jyn show --help
     [ "$status" -eq 0 ]
     [[ "$output" == *"short \`A1\`"* ]]
@@ -817,7 +754,7 @@ YAML
 }
 
 @test "'help' as trailing subcommand mirrors --help at every level" {
-    # Matches joy's rewrite_trailing_help behavior. JYN-0012-8E.
+    # Matches joy's rewrite_trailing_help behavior.
     run jyn help
     [ "$status" -eq 0 ]
     [[ "${output//jyn.exe/jyn}" == *"Usage: jyn"* ]]
@@ -840,8 +777,8 @@ YAML
 }
 
 @test "'--' escape hatch still lets a task be titled 'help'" {
-    # The trailing-help rewriter is greedy (matches joy); '--' ends
-    # option processing so 'help' reaches AddArgs as a title.
+    # The trailing-help rewriter is greedy (matches joy); '--' ends option
+    # processing so 'help' reaches AddArgs as a title.
     run jyn add -- help
     [ "$status" -eq 0 ]
 

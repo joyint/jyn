@@ -4,12 +4,10 @@
 use anyhow::Result;
 use clap::Args;
 
-// The canonical Tutorial lives at docs/user/Tutorial.md at the repo
-// root. We ship an in-crate copy at crates/jyn-cli/docs/user/Tutorial.md
-// because `cargo package` builds the crate in isolation and cannot reach
-// files outside the crate root. The two files must stay byte-identical;
-// `just sync-tutorial` refreshes the copy and the unit test below catches
-// drift. Mirrors the joy-cli pattern (JOY-017F-FD).
+// The canonical Tutorial is docs/user/Tutorial.md;
+// crates/jyn-cli/docs/user/Tutorial.md is a byte-identical copy because `cargo
+// package` cannot reach files outside the crate. `just sync-tutorial` refreshes
+// it; the unit test below catches drift.
 const TUTORIAL: &str = include_str!("../../docs/user/Tutorial.md");
 
 #[derive(Args)]
@@ -20,18 +18,15 @@ pub struct TutorialArgs {
 }
 
 pub fn run(args: TutorialArgs) -> Result<()> {
-    // Rendering and interactive browsing live in joy_core::tutorial so
-    // every Joyint CLI shares one implementation. See JOY-019F-50.
+    // Rendering and interactive browsing live in joy_core::tutorial, shared by
+    // every Joyint CLI.
     joy_core::tutorial::run_markdown(TUTORIAL, args.interactive, true)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    /// The Tutorial lives in two places at once: docs/user/Tutorial.md is
-    /// the canonical doc, crates/jyn-cli/docs/user/Tutorial.md is shipped
-    /// inside the crate so cargo package can find it. They must stay
-    /// byte-identical. If this test fails, run `just sync-tutorial` from
+    /// Fails when the two Tutorial copies differ; run `just sync-tutorial` from
     /// the repo root.
     #[test]
     fn in_crate_tutorial_matches_canonical() {

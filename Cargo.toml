@@ -7,11 +7,9 @@ members = [
 ]
 
 [workspace.dependencies]
-# Cross-project dependency, handled like joy's own joy-crypt: the path wins
-# for local builds inside the umbrella (always the sibling submodule's
-# latest), and the widened "0" tracks whatever joy-core release is on
-# crates.io for `cargo install jyn-cli` — no manual bump when joy-core
-# releases on its own cycle (jyn's version-files only bump jyn's crates).
+# The path wins for local builds inside the umbrella; the widened "0" tracks the
+# joy-core release on crates.io for `cargo install jyn-cli`, with no manual
+# bump.
 joy-core = { version = "0", path = "../joy/crates/joy-core" }
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml_ng = "0.10"
@@ -22,7 +20,6 @@ clap = { version = "4.5", features = ["derive", "env"] }
 clap_complete = { version = "4.5", features = ["unstable-dynamic"] }
 chrono = { version = "0.4", features = ["serde"] }
 
-# The profile that 'dist' will build with
 [profile.dist]
 inherits = "release"
 lto = "thin"

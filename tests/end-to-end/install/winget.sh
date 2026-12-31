@@ -1,20 +1,17 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Joydev GmbH (joydev.com)
 # SPDX-License-Identifier: MIT
-#
-# The end-to-end test of the Windows install: what a customer does, done
-# here. winget installs jyn, jyn.exe answers, and winget removes it
-# again, so the machine is left as it was.
+# The end-to-end test of the Windows install: winget installs jyn, jyn.exe
+# answers, winget removes it again, leaving the machine as it was.
 #
 #   tests/end-to-end/install/winget.sh
 #
-# winget carries the version of its last merged manifest, which trails a
-# fresh release until the winget pull request is merged; so the check is
-# that a released version installs and runs, not that it is the newest.
+# winget carries the version of its last merged manifest, which trails a fresh
+# release until the winget pull request is merged: the check is that a released
+# version installs and runs, not that it is the newest.
 #
-# It refuses to start where jyn is installed through winget already: the
-# uninstall at the end would take the person's own jyn with it. Needs the
-# network and winget; fails when either is missing.
+# Refuses to start where jyn is already installed through winget: the final
+# uninstall would remove the person's own jyn. Needs the network and winget.
 set -euo pipefail
 
 REPO="joyint/jyn"

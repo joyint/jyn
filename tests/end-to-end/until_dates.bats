@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# A task's due date is the item's `until` (JOY-02E9-C5): the file says
-# `until`, the command line still says --until, and a file from before that
-# says `due` or `due_date` reads as `until`. The reader of dates is joy's.
+# A task's due date is the item's `until`: the file says `until`, the command
+# line still says --until, and a file that says `due` or `due_date` reads as
+# `until`. The reader of dates is joy's.
 
 load setup
 
@@ -62,7 +62,6 @@ load setup
         [[ "$output" != *"23:59"* ]]
     done
     on_windows && skip "Windows keeps the zone in its settings, TZ does not change it"
-    # a time typed is that local time
     TZ=JST-9 jyn add "Timed" --until "2026-12-01 10:30" >/dev/null
     FILE=$(find .jyn/items -name "*timed.yaml" | head -1)
     grep -q "^until: 2026-12-01T01:30:00Z" "$FILE"

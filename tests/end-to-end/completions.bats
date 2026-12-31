@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# Shell completions per JYN-0013-2D: static scripts for all supported
-# shells, plus dynamic COMPLETE= protocol serving task-IDs and tags.
+# Shell completions: static scripts for all supported shells, plus the dynamic
+# COMPLETE= protocol serving task-IDs and tags.
 
 load setup
 
@@ -39,7 +39,7 @@ load setup
 
     run env _CLAP_COMPLETE_INDEX=2 COMPLETE=bash jyn -- jyn show ''
     [ "$status" -eq 0 ]
-    # Bare IDs, per JYN-0011-08 (no unquoted # form).
+    # Bare IDs (no unquoted # form).
     [[ "$output" == *"1"* ]]
     [[ "$output" == *"2"* ]]
     [[ "$output" != *"#1"* ]]

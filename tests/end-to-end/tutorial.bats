@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# jyn tutorial: renders the user guide and lists chapters. JYN-0005-90.
 
 load setup
 
@@ -7,7 +6,6 @@ load setup
     run jyn tutorial
     [ "$status" -eq 0 ]
     [[ "$output" == *"Jyn Tutorial"* ]]
-    # Chapter headings that must appear.
     [[ "$output" == *"Capturing Tasks"* ]]
     [[ "$output" == *"Listing Tasks"* ]]
     [[ "$output" == *"Where Jyn Stores Your Tasks"* ]]
