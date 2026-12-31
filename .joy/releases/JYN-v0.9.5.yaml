@@ -1,0 +1,11 @@
+version: v0.9.5
+date: 2026-12-31
+previous: v0.9.4
+contributors:
+- id: horst.schwarz@joydev.com
+  events: 2
+  items: 1
+items:
+  tasks:
+  - id: JYN-0018-66
+    title: joy-crypt 0.4.1 -> 0.4.2, joy-core 0.25.7 -> 0.25.8

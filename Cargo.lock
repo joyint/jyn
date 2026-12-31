@@ -1411,7 +1411,7 @@ dependencies = [
 
 [[package]]
 name = "joy-chat"
-version = "0.25.7"
+version = "0.25.8"
 dependencies = [
  "base64ct",
  "chrono",
@@ -1431,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "joy-core"
-version = "0.25.7"
+version = "0.25.8"
 dependencies = [
  "anyhow",
  "base64ct",
@@ -1468,7 +1468,7 @@ dependencies = [
 
 [[package]]
 name = "joy-crypt"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1487,14 +1487,14 @@ dependencies = [
 
 [[package]]
 name = "joy-model"
-version = "0.25.7"
+version = "0.25.8"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "joy-passphrase"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "thiserror",
  "zxcvbn",
@@ -1502,14 +1502,14 @@ dependencies = [
 
 [[package]]
 name = "joy-process"
-version = "0.25.7"
+version = "0.25.8"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "joy-token"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "base64ct",
  "chrono",
@@ -1536,7 +1536,7 @@ dependencies = [
 
 [[package]]
 name = "jyn"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "anyhow",
  "jyn-cli",
@@ -1544,7 +1544,7 @@ dependencies = [
 
 [[package]]
 name = "jyn-cli"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "anyhow",
  "axoupdater",
@@ -1561,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "jyn-core"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "chrono",
  "joy-core",

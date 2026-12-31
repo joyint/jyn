@@ -1,0 +1,17 @@
+id: JYN-0018-66
+
+title: joy-crypt 0.4.1 -> 0.4.2, joy-core 0.25.7 -> 0.25.8
+
+type: task
+
+status: closed
+
+priority: medium
+
+capabilities:
+- implement
+
+created_by: horst.schwarz@joydev.com
+
+created: 2026-12-31T00:37:56.356410745Z
+
