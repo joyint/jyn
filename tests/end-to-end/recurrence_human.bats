@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
-# Human-friendly --recur syntax (translated to RRULE for storage).
-# JYN-000D-AB. TDD spec: each test is `skip`-disarmed and armed (skip
-# removed) as its phrase mapping lands, so the suite stays green
-# meanwhile. Raw RRULE remains the power-user fallback and is covered
-# by the existing recurrence{,_done}.bats files.
+# Human-friendly --recur syntax (translated to RRULE for storage). Raw RRULE
+# remains the power-user fallback and is covered by the recurrence{,_done}.bats
+# files.
 
 load setup
 

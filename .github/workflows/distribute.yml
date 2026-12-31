@@ -1,15 +1,9 @@
-# Brings a released version to one external channel. Nothing starts this by
-# itself: a release only builds and fills the GitHub release
-# (release.yml), and `just distribute` starts one run per channel that was
-# confirmed, for a version whose build is through. The run's title says
-# version and channel; `just distribute` reads there what was sent already.
-# The files come from the GitHub release of the version, the recipes from
-# main, so a fix to the packaging reaches a release cut before it. A
-# prerelease goes to none of these channels, and a missing key fails the
-# run, so what is green was sent.
-#
-# crates.io is not among them: `just distribute` uploads the crates itself,
-# in their order and from the tag.
+# Brings a released version to one external channel. Only `just distribute`
+# starts it, one run per confirmed channel. The run's title says version and
+# channel; `just distribute` reads there what was sent. Files come from the
+# GitHub release, recipes from main. A prerelease goes to no channel, and a
+# missing key fails the run. crates.io is not among them: `just distribute`
+# uploads the crates itself.
 
 name: Distribute
 run-name: "${{ inputs.tag }}: ${{ inputs.channel }}"
@@ -31,8 +25,8 @@ permissions:
   contents: read
 
 # One run per channel at a time, in the order they were started, so that an
-# older version never ends after a newer one. GitHub keeps one run waiting
-# and drops the one that waited before it, which the newer one overtakes.
+# older version never ends after a newer one. GitHub keeps one run waiting and
+# drops the one that waited before it.
 concurrency:
   group: distribute-${{ inputs.channel }}
   cancel-in-progress: false
@@ -43,7 +37,7 @@ jobs:
     if: ${{ inputs.channel == 'winget' && !contains(inputs.tag, '-') }}
     runs-on: "ubuntu-22.04"
     env:
-      # The signed Windows zip among the files of the release.
+      # The signed Windows zip among the release files.
       WINGET_INSTALLERS_REGEX: 'x86_64-pc-windows-msvc\.zip$'
     steps:
       # komac fails on an empty --urls list and picks the wrong package when
@@ -64,15 +58,13 @@ jobs:
           # The fork of microsoft/winget-pkgs lives under the joyint org, not
           # under the token owner's personal account.
           fork-user: joyint
-          # Classic PAT with public_repo and workflow scopes. The workflow
-          # scope is needed when komac syncs the fork across upstream workflow
-          # changes before creating the submission branch. The default
-          # GITHUB_TOKEN cannot push to a fork in another org.
+          # Classic PAT with public_repo and workflow scopes: komac needs
+          # workflow to sync the fork across upstream workflow changes, and the
+          # default GITHUB_TOKEN cannot push to a fork in another org.
           token: ${{ secrets.WINGET_TOKEN }}
 
-  # The formula the release was built with (jyn.rb, among its files) goes
-  # into Formula/ of github.com/joyint/homebrew-tap, so that `brew install
-  # joyint/tap/jyn` installs this version.
+  # The release's formula (jyn.rb) goes into Formula/ of
+  # github.com/joyint/homebrew-tap.
   homebrew:
     if: ${{ inputs.channel == 'homebrew' && !contains(inputs.tag, '-') }}
     runs-on: "ubuntu-22.04"
@@ -116,9 +108,9 @@ jobs:
           git commit -m "jyn ${TAG#v}"
           git push origin HEAD:main
 
-  # The AUR package joyint-jyn-bin. makepkg needs Arch, which no hosted
-  # runner is, so this runs in the Arch container. The key is a CI-only key
-  # of the AUR account.
+  # The AUR package joyint-jyn-bin. makepkg needs Arch, which no hosted runner
+  # is, so this runs in the Arch container. The key is a CI-only key of the AUR
+  # account.
   aur:
     if: ${{ inputs.channel == 'aur' && !contains(inputs.tag, '-') }}
     runs-on: ubuntu-latest
@@ -140,8 +132,8 @@ jobs:
         with:
           ref: main
 
-      # makepkg refuses to run as root. The host key is pinned to the
-      # ed25519 key aur.archlinux.org publishes on its front page
+      # makepkg refuses to run as root. The host key is pinned to the ed25519
+      # key aur.archlinux.org publishes
       # (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4), never scanned.
       - name: Push joyint-jyn-bin to the AUR
         shell: bash
@@ -158,15 +150,15 @@ jobs:
           su builder -c 'git config --global user.name "github-actions[bot]" && git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"'
           su builder -c "cd '$GITHUB_WORKSPACE' && just publish-aur '$TAG'"
 
-  # packages.joyint.com/jyn: apt and dnf install and update joyint-jyn
-  # from there. The .deb and .rpm are files of the release.
+  # packages.joyint.com/jyn serves apt and dnf; the .deb and .rpm are files of
+  # the release.
   packages:
     if: ${{ inputs.channel == 'packages' && !contains(inputs.tag, '-') }}
     runs-on: "ubuntu-22.04"
     env:
       PACKAGES_SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}
-      # rsync destination and its key, which may write to the directory of
-      # jyn and nowhere else.
+      # rsync destination and its key, which may write to the directory of jyn
+      # and nowhere else.
       PACKAGES_UPLOAD: ${{ secrets.PACKAGES_UPLOAD }}
       PACKAGES_SSH_KEY: ${{ secrets.PACKAGES_SSH_KEY }}
       TAG: ${{ inputs.tag }}

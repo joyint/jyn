@@ -6,45 +6,41 @@ use joy_core::when::{Role, When};
 use serde::{Deserialize, Serialize};
 
 /// A completed (or otherwise overridden) occurrence of a recurring task,
-/// mapping to an iCalendar RECURRENCE-ID override on the series. The
-/// occurrence is a calendar date for now; a time-of-day variant follows
-/// with the time-capable due model (JYN-000A-B1). `comments` is reserved
-/// for per-occurrence comments (JYN-000B-6B).
+/// mapping to an iCalendar RECURRENCE-ID override on the series. `comments` is
+/// reserved for per-occurrence comments.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CompletedOccurrence {
     /// The occurrence's original due value (its RECURRENCE-ID): either a
     /// date (date-only series) or a UTC datetime (time-bearing series).
     pub occurrence: When,
-    /// When this occurrence was completed (UTC).
     pub completed_at: DateTime<Utc>,
-    /// Per-occurrence comments. Reserved; populated by JYN-000B-6B.
+    /// Per-occurrence comments. Reserved.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comments: Vec<joy_core::model::item::Comment>,
 }
 
-/// Outcome of completing one occurrence of a (possibly recurring) task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompletionResult {
-    /// Not a recurring series with a due anchor; the caller should do a
-    /// plain close instead.
+    /// Not a recurring series with a due anchor; the caller should do a plain
+    /// close instead.
     NotRecurring,
-    /// The series advanced to the next occurrence.
-    Advanced { next: When },
-    /// The recurrence is exhausted; the task is now closed for good.
+    Advanced {
+        next: When,
+    },
+    /// The recurrence is exhausted; the task is closed for good.
     Ended,
 }
 
-/// A Jot task extends joy-core::Item with recurrence and task-specific fields.
-/// Uses serde flatten to inherit all base Item fields.
+/// A Jot task: joy-core::Item plus recurrence and task-specific fields. Serde
+/// flatten inherits all base Item fields.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Task {
     #[serde(flatten)]
     pub item: joy_core::model::item::Item,
 
-    // The task's due date is the item's `until` (JOY-02E9-C5), a calendar
-    // date or an instant: `joy_core::when::When`. Files from before say
-    // `due` or `due_date`; the storage reads them as `until`.
-    /// Reminder datetime
+    // The task's due date is the item's `until`, a calendar date or an instant:
+    // `joy_core::when::When`. Files that say `due` or `due_date` are read as
+    // `until`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reminder: Option<DateTime<Utc>>,
 
@@ -59,10 +55,9 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recurrence_tz: Option<String>,
 
-    /// First occurrence of the series (its `DTSTART`), set lazily on the
-    /// first completion. Used as the rule's anchor so `COUNT`/`UNTIL`
-    /// bounds count occurrences from the start rather than from a moving
-    /// `due`.
+    /// First occurrence of the series (its `DTSTART`), set lazily on the first
+    /// completion. The rule's anchor, so `COUNT`/`UNTIL` bounds count
+    /// occurrences from the start and not from the moving `due`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recurrence_anchor: Option<When>,
 
@@ -71,7 +66,6 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub completed_occurrences: Vec<CompletedOccurrence>,
 
-    /// Project this task belongs to
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
 
@@ -79,19 +73,19 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
 
-    /// Timestamp the task was closed. Mirrors VTODO's `COMPLETED` and
-    /// MS Graph's `completedDateTime`. Written by `jyn close`, cleared
-    /// by `jyn reopen`.
+    /// Timestamp the task was closed. Mirrors VTODO's `COMPLETED` and MS
+    /// Graph's `completedDateTime`. Written by `jyn close`, cleared by `jyn
+    /// reopen`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed_at: Option<DateTime<Utc>>,
 
-    /// Whether the task has been archived. Git-only concept, never
-    /// propagated to CalDAV or MS Graph.
+    /// Whether the task has been archived. Git-only concept, never propagated
+    /// to CalDAV or MS Graph.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,
 
-    /// Timestamp the task was archived. Written by `jyn archive`,
-    /// cleared by `jyn unarchive`.
+    /// Timestamp the task was archived. Written by `jyn archive`, cleared by
+    /// `jyn unarchive`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archived_at: Option<DateTime<Utc>>,
 }
@@ -119,21 +113,18 @@ impl Task {
         }
     }
 
-    /// Check if this task is recurring
     pub fn is_recurring(&self) -> bool {
         self.recurrence.is_some()
     }
 
-    /// Check if this task was created by dispatch
     pub fn is_dispatched(&self) -> bool {
         self.source.is_some()
     }
 
-    /// Complete the current occurrence of a recurring task: record it as an
-    /// override, then advance the due date to the next occurrence, or close
-    /// the series for good if the rule is exhausted. Returns `NotRecurring`
-    /// when the task is not a recurring series with a due date, so the
-    /// caller does a plain close instead.
+    /// Complete the current occurrence: record it as an override and advance
+    /// the due date to the next occurrence, or close the series if the rule is
+    /// exhausted. Returns `NotRecurring` when the task is not a recurring
+    /// series with a due date; the caller then does a plain close.
     pub fn complete_occurrence(
         &mut self,
         now: DateTime<Utc>,
@@ -142,8 +133,8 @@ impl Task {
             return Ok(CompletionResult::NotRecurring);
         };
         // Capture the first occurrence as the rule's anchor (DTSTART) so
-        // `COUNT`/`UNTIL` bounds stay relative to the start of the series,
-        // not the current (advancing) due.
+        // `COUNT`/`UNTIL` bounds stay relative to the start of the series, not
+        // the advancing due.
         let anchor = *self.recurrence_anchor.get_or_insert(due);
         self.completed_occurrences.push(CompletedOccurrence {
             occurrence: due,
@@ -160,8 +151,8 @@ impl Task {
             (When::DateTime(a), When::DateTime(d)) => {
                 crate::recurrence::next_occurrence_at(&rule, a, d)?.map(When::DateTime)
             }
-            // Anchor and current due disagree on the variant (data drift);
-            // fall back to the current due as the anchor to stay safe.
+            // Anchor and current due disagree on the variant (data drift); fall
+            // back to the current due as the anchor.
             (_, When::Date(d)) => crate::recurrence::next_occurrence(&rule, d, d)?.map(When::Date),
             (_, When::DateTime(d)) => {
                 crate::recurrence::next_occurrence_at(&rule, d, d)?.map(When::DateTime)
@@ -192,8 +183,8 @@ impl Task {
         if self.completed_occurrences.len() == before {
             return false;
         }
-        // The reopened occurrence becomes current again when it precedes the
-        // current due (e.g. after the series had advanced past or ended).
+        // The reopened occurrence becomes current when it precedes the current
+        // due (the series advanced past it or ended).
         if self
             .item
             .until
@@ -324,7 +315,6 @@ mod tests {
         assert_eq!(task.item.until, Some(When::Date(day(2026, 4, 13))));
         assert_eq!(task.item.status, joy_core::model::item::Status::New);
 
-        // Reopening an unknown occurrence reports not-found.
         assert!(!task.reopen_occurrence(When::Date(day(2026, 1, 1)), now));
     }
 

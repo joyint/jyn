@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# Config system: jyn config get/set/list, --global/--local, strict schema.
 
 load setup
 
@@ -66,7 +65,7 @@ teardown() {
 }
 
 @test "config set: default picks local when .jyn/ exists in cwd" {
-    # Seed a project by creating .jyn via any jyn write (add creates it).
+    # Seed a project: any jyn write creates .jyn (add does).
     jyn add "seed" >/dev/null
     run jyn config set output.fortune false
     [ "$status" -eq 0 ]
@@ -75,7 +74,6 @@ teardown() {
 }
 
 @test "config set: default picks global when .jyn/ absent but global exists" {
-    # Prime the global file.
     jyn config set --global output.fortune true >/dev/null
     # Now implicit set: no .jyn/ here, global exists, should target global.
     run jyn config set output.fortune false
@@ -130,11 +128,9 @@ teardown() {
 @test "fortune opt-out: no fortune appears on stderr after set false" {
     command -v script >/dev/null || skip "no script(1) on Windows, so no terminal to run in"
     jyn config set --global output.fortune false >/dev/null
-    # Force a TTY by faking via script(1) so fortune's is_terminal check passes.
-    # Run many times so a 20% probability would almost certainly surface at
-    # least once if the gate were broken.
-    # Detect util-linux vs BSD script: -ec is util-linux; BSD takes the
-    # command after the file argument.
+    # Force a TTY via script(1) so fortune's is_terminal check passes. Run many
+    # times so a 20% probability would surface if the gate were broken.
+    # util-linux `script -ec`; BSD takes the command after the file argument.
     if script --version 2>&1 | grep -q util-linux; then
         run_in_pty() { script -qec "$1" /dev/null; }
     else

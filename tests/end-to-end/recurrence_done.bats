@@ -1,10 +1,6 @@
 #!/usr/bin/env bats
-# Recurring task completion (date-only default case + hourly). JOT-000A / JOT-0006.
-#
-# TDD spec for the default CLI commands. Each test is `skip`-disarmed and
-# armed (skip removed) as its implementation lands, so the suite stays
-# green meanwhile. Edge cases (DST, skip/EXDATE) are out of scope per
-# JYN-000A-B1; comments on occurrences are tracked separately (JYN-000B-6B).
+# Recurring task completion (date-only default case + hourly). Edge cases (DST,
+# skip/EXDATE) are out of scope.
 
 load setup
 
@@ -80,12 +76,9 @@ load setup
 
     run jyn ls -a
     [ "$status" -eq 0 ]
-    # One table: a single header row, no separate occurrences section.
     [ "$(grep -c "TITLE" <<<"$output")" -eq 1 ]
     [[ "$output" != *"DONE"* ]]
-    # The occurrence row sits in the main table, its date in UNTIL.
     [[ "$output" == *"#1@2026-04-13"* ]]
-    # Single combined footer.
     [[ "$output" == *"2 tasks, 1 occurrence"* ]]
 }
 

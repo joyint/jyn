@@ -1,13 +1,12 @@
-# The .deb and .rpm packages of jyn (joyint-jyn), built by nfpm from the
-# release archive jyn-cli-<target>.tar.xz: the release workflow unpacks
-# it into packaging/linux/pkg/ and runs
+# The .deb and .rpm packages of jyn (joyint-jyn), built by nfpm from the release
+# archive jyn-cli-<target>.tar.xz, which the release workflow unpacks into
+# packaging/linux/pkg/. From the repository root:
 #
 #   NFPM_VERSION=<version> NFPM_ARCH=<amd64|arm64> \
 #     nfpm package --config packaging/linux/nfpm.yaml --packager <deb|rpm>
 #
-# from the repository root. The name is the one jyn has on every Linux
-# distribution (AUR joyint-jyn-bin, the app's joyint-app); the command
-# stays jyn.
+# The name is the one jyn has on every Linux distribution (AUR joyint-jyn-bin,
+# the app's joyint-app); the command stays jyn.
 name: joyint-jyn
 arch: ${NFPM_ARCH}
 platform: linux
@@ -15,9 +14,9 @@ version: ${NFPM_VERSION}
 release: 1
 section: utils
 priority: optional
-# The value the desktop app's packages carry: tauri.conf.json names no
-# publisher and no Cargo.toml names authors, so Tauri writes the second
-# part of the identifier com.joydev.joyint.
+# Same value as the desktop app's packages: tauri.conf.json names no publisher
+# and no Cargo.toml names authors, so Tauri writes the second part of the
+# identifier com.joydev.joyint.
 maintainer: joydev
 description: 'Jyn, a personal task manager: plain YAML files, CLI-first'
 vendor: Joydev GmbH

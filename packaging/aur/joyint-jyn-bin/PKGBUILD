@@ -1,13 +1,10 @@
 # Maintainer: Joydev GmbH (https://joydev.com)
+# Template: `just publish-aur <version>` fills the @...@ fields from the
+# published release, test-builds it and pushes the result with its .SRCINFO.
 #
-# Template, not a finished PKGBUILD: `just publish-aur <version>` fills the
-# @...@ fields from the published release, test-builds it and pushes the
-# result with its .SRCINFO.
-#
-# Repacks the release archive jyn-cli-<target>.tar.xz: the jyn binary.
-# The -bin suffix is the AUR
-# rule for prebuilt binaries; provides makes `yay -S jyn` find it while no
-# package of that name exists.
+# Repacks the release archive jyn-cli-<target>.tar.xz (the jyn binary). The -bin
+# suffix is the AUR rule for prebuilt binaries; provides makes `yay -S jyn` find
+# it while no package of that name exists.
 
 pkgname=joyint-jyn-bin
 pkgver=@PKGVER@

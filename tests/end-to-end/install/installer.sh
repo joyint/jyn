@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Joydev GmbH (joydev.com)
 # SPDX-License-Identifier: MIT
-#
-# The installer of the release and `jyn update`, before anything is
-# released: this checkout is the latest release of a GitHub on this machine
-# (release_server.py), with the installer scripts cargo-dist generates.
+# The installer of the release and `jyn update`, before anything is released:
+# this checkout is the latest release of a GitHub on this machine
+# (release_server.py), with the cargo-dist installer scripts.
 #
 #   1. A fresh install, the installer piped into sh as the website says.
-#   2. jyn 0.9.0, the last jyn with the first updater, installed from the
-#      real GitHub: its `jyn update` ends in this checkout's jyn. Those
-#      installs are out there for good, so this case stays.
-#   3. This checkout's jyn updates itself to the release after it.
-#   4. A jyn outside the installer's directory is named its upgrade and
-#      not touched, although the receipt is there.
+#   2. jyn 0.9.0, the last jyn with the first updater, installed from the real
+#      GitHub: its `jyn update` ends in this checkout's jyn.
+#   3. This checkout's jyn updates itself to the next release.
+#   4. A jyn outside the installer's directory is named its upgrade and not
+#      touched.
 #
-# Each case has a HOME of its own. Needs the network, curl and python3.
+# Each case has its own HOME. Needs the network, curl and python3.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -83,7 +81,6 @@ is_new() {
     cmp -s "$bin/jyn" target/release/jyn || fail "$2: jyn is not the released one"
 }
 
-# 1. a fresh install
 new="$work/new"
 mkdir -p "$new"
 curl -fsSL "$url/jyn-cli-installer.sh" | as "$new" sh >"$work/log" 2>&1 || fail "the installer: $(tail -5 "$work/log")"
@@ -91,7 +88,6 @@ is_new "$new" "a fresh install"
 as "$new" "$new/.local/bin/jyn" update --check >"$work/log" 2>&1 || fail "update --check: $(cat "$work/log")"
 grep -q "up to date ($version)" "$work/log" || fail "a current jyn: $(cat "$work/log")"
 
-# 2. the jyn that is out there
 old="$work/old"
 mkdir -p "$old"
 curl -fsSL "https://github.com/joyint/jyn/releases/download/v$OLD/jyn-cli-installer.sh" |
@@ -101,8 +97,8 @@ curl -fsSL "https://github.com/joyint/jyn/releases/download/v$OLD/jyn-cli-instal
 as "$old" "$old/.local/bin/jyn" update >"$work/log" 2>&1 || fail "jyn update of $OLD: $(cat "$work/log")"
 is_new "$old" "jyn update of $OLD"
 
-# 3. this jyn, once the next release is out. The archive is the same one,
-# so a new inode shows that it was really installed again.
+# The archive is the same one, so a new inode shows that it was really installed
+# again.
 echo 999.0.0 >"$work/version"
 status=0
 as "$old" "$old/.local/bin/jyn" update --check >"$work/log" 2>&1 || status=$?
@@ -113,7 +109,6 @@ grep -q "updated $version -> 999.0.0" "$work/log" || fail "jyn update of $versio
 [ "$(ls -i "$old/.local/bin/jyn")" != "$before" ] || fail "jyn update of $version replaced nothing"
 is_new "$old" "jyn update of $version"
 
-# 4. a jyn the installer did not put where it is
 mkdir "$old/elsewhere"
 cp target/release/jyn "$old/elsewhere/"
 as "$old" "$old/elsewhere/jyn" update >"$work/log" 2>&1 || fail "a jyn elsewhere: $(cat "$work/log")"

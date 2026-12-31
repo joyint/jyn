@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# jyn workspace resolution: nearest .jyn/ found by walking up, and the
-# active store shown in the list footer. JYN-0007-61.
+# Workspace resolution: the nearest .jyn/ is found by walking up, and the active
+# store is shown in the list footer.
 
 load setup
 
@@ -14,9 +14,7 @@ load setup
 
     run jyn ls
     [ "$status" -eq 0 ]
-    # Same workspace: the task added at the root is visible here.
     [[ "$output" == *"Buy milk"* ]]
-    # Footer surfaces the resolved store, which lives at the root.
     [[ "${output//\\//}" == *"/.jyn"* ]]
 }
 
@@ -31,11 +29,10 @@ load setup
 }
 
 @test "an unrelated directory with no .jyn above falls back to onboarding" {
-    # setup() drops us in a fresh empty TEST_DIR with no .jyn anywhere up.
+    # setup() starts in a fresh empty TEST_DIR with no .jyn anywhere up.
     run jyn
     [ "$status" -eq 0 ]
     [[ "$output" == *"No tasks yet"* ]]
-    # The empty state still tells the user where tasks would be stored.
     [[ "$output" == *"New tasks go to:"* ]]
     [[ "${output//\\//}" == *"/.jyn"* ]]
 }
@@ -50,7 +47,6 @@ load setup
 }
 
 @test "-w points the workspace at an explicit directory (skips walk-up)" {
-    # A .jyn/ at the parent normally captures subdirectories via walk-up.
     run jyn add "Parent task"
     [ "$status" -eq 0 ]
     [ -d ".jyn/items" ]
@@ -58,13 +54,12 @@ load setup
     mkdir sub
     cd sub
 
-    # Without -w, we inherit the parent's workspace.
     run jyn ls
     [ "$status" -eq 0 ]
     [[ "$output" == *"Parent task"* ]]
 
-    # -w . pins the workspace to this directory, creating a fresh .jyn/
-    # here instead of walking up to the parent's.
+    # -w . pins the workspace to this directory, creating a fresh .jyn/ here
+    # instead of walking up to the parent's.
     run jyn -w . add "Sub task"
     [ "$status" -eq 0 ]
     [ -d ".jyn/items" ]

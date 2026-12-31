@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Publish the .deb and .rpm of a released version to packages.joyint.com/jyn,
-# where apt and dnf install and update joyint-jyn from: fetch them from the
-# GitHub release, write the package lists beside them, sign the lists, check
-# them, upload everything. Called by `just publish-packages <version>`.
+# Publish the .deb and .rpm of a released version to packages.joyint.com/jyn
+# (the apt and dnf source): fetch them from the GitHub release, write the
+# package lists, sign them, check, upload. Called by `just publish-packages
+# <version>`.
 #
 # Env: PACKAGES_SIGNING_KEY  ASCII-armored private OpenPGP key without a
-#                            passphrase, the only key in it
-#      PACKAGES_UPLOAD       rsync destination that is served as
-#                            packages.joyint.com/jyn (RSYNC_RSH, when set,
-#                            is the ssh call rsync uses)
+# passphrase, the only key in it
+#      PACKAGES_UPLOAD       rsync destination served as packages.joyint.com/jyn
+#      (RSYNC_RSH, when set, is the ssh call rsync uses)
 #
-# Works in a new temporary directory and leaves it there, the signing key
-# included: it is made for the release's runner, which is thrown away.
+# Works in a new temporary directory and leaves it there, signing key included:
+# it is made for the release's runner, which is thrown away.
 set -euo pipefail
 
 product=jyn

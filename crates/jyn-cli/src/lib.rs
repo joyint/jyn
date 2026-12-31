@@ -300,9 +300,8 @@ struct RmArgs {
     id: String,
 }
 
-/// Welcome block shown when no tasks exist yet. Keeps the jyn flavour
-/// (personal, minimal) - no wizard, just version plus a handful of
-/// example commands so a fresh user has something to copy.
+/// Welcome block shown when no tasks exist: the version plus a few example
+/// commands.
 fn print_welcome(root: &Path) {
     println!();
     println!(
@@ -317,10 +316,9 @@ fn print_welcome(root: &Path) {
     println!("    jyn done 1");
     println!("    jyn --help");
     println!();
-    // Tell a first-time user where their tasks will live, since the list
-    // footer (which normally shows this) is absent when there are none.
-    // The directory exists when an empty workspace was found above the
-    // cwd; otherwise the first `jyn add` will create it here.
+    // Tells a first-time user where tasks will live, since the list footer that
+    // shows it is absent when there are none. The directory exists if an empty
+    // workspace was found above; otherwise the first `jyn add` creates it here.
     let jyn = storage::jyn_dir(root);
     let loc = color::inactive(&abbreviate_home(&jyn));
     if jyn.is_dir() {
@@ -333,13 +331,9 @@ fn print_welcome(root: &Path) {
     println!();
 }
 
-/// Rewrite `jyn <cmd...> help` to `jyn <cmd...> --help` so users
-/// coming from AWS/gcloud-style CLIs (where `help` is a subcommand at
-/// every level) get the expected behaviour. The rewrite is
-/// conservative: it only fires when the trailing `help` follows a
-/// chain of valid clap subcommands. This way positional arguments
-/// that happen to be the literal string `help` (e.g. `jyn add "help"`)
-/// are not stolen. Ported from joy's rewrite_trailing_help.
+/// Rewrite `jyn <cmd...> help` to `jyn <cmd...> --help`. Only fires when the
+/// trailing `help` follows a chain of valid clap subcommands, so a positional
+/// that is the literal `help` (`jyn add "help"`) is kept.
 fn rewrite_trailing_help(mut args: Vec<String>, root: &clap::Command) -> Vec<String> {
     if args.last().map(|s| s.as_str()) != Some("help") {
         return args;
@@ -363,9 +357,8 @@ fn rewrite_trailing_help(mut args: Vec<String>, root: &clap::Command) -> Vec<Str
 }
 
 pub fn run() -> Result<()> {
-    // Serves dynamic completions when COMPLETE=<shell> is set. Must run
-    // before any parsing; returns early in that case so the shell only
-    // sees the candidate list.
+    // Serves dynamic completions when COMPLETE=<shell> is set. Must run before
+    // any parsing; returns early so the shell only sees the candidate list.
     clap_complete::CompleteEnv::with_factory(Cli::command).complete();
     let raw: Vec<String> = std::env::args().collect();
     let cli = Cli::parse_from(rewrite_trailing_help(raw, &Cli::command()));
@@ -377,13 +370,10 @@ pub fn run() -> Result<()> {
         LabelMode::Long
     };
 
-    // Resolve the workspace root. Without -w, walk up from the current
-    // directory to the nearest .jyn/ (like git) so a subdirectory shares
-    // the workspace above it, and fall back to the cwd so a first
-    // `jyn add` creates .jyn/ right here. With -w, use that path
-    // verbatim and skip the walk-up: it lets the user pin the workspace
-    // to a subdirectory (and create a fresh .jyn/ there) even when a
-    // parent already has one — the whole point of the flag.
+    // Resolve the workspace root. Without -w, walk up to the nearest .jyn/
+    // (like git), else the cwd, so a first `jyn add` creates .jyn/ there. With
+    // -w, use that path verbatim with no walk-up: it pins the workspace to a
+    // subdirectory even when a parent has a .jyn/.
     let root = if let Some(ref path) = cli.working_dir {
         let canon = std::fs::canonicalize(path)
             .map_err(|e| anyhow::anyhow!("--working-dir {}: {e}", path.display()))?;
@@ -433,8 +423,8 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
-/// What a person typed as `--until`, read in their local time: a day (or a
-/// word for one) stays a day, a time typed is that moment (JOY-02E9-C5).
+/// What a person typed as `--until`, read in their local time: a day (or a word
+/// for one) stays a day, a time typed is that moment.
 fn read_until(input: &str, today: chrono::NaiveDate) -> Result<When> {
     when::read_in(input, today, &Local).map_err(anyhow::Error::msg)
 }
@@ -514,8 +504,8 @@ fn run_add(root: &Path, args: AddArgs, mode: LabelMode) -> Result<()> {
     Ok(())
 }
 
-/// One row of the ls table: a live task, or a completed occurrence of
-/// a recurring series rendered as read-only history (JYN-000A-B1).
+/// One row of the ls table: a live task, or a completed occurrence of a
+/// recurring series rendered as read-only history.
 enum LsRow<'a> {
     Task(&'a Task),
     Occurrence {
@@ -534,9 +524,6 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
 
     let tasks = storage::load_tasks(root).context("loading tasks")?;
 
-    // First-time user: no tasks at all. Print a welcome block instead of
-    // the terse "No open tasks" line, so the user sees version and a
-    // handful of useful next commands.
     if tasks.is_empty() {
         print_welcome(root);
         return Ok(());
@@ -564,9 +551,9 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
         })
         .filter(|t| match until_filter {
             None => true,
-            // 'today' includes overdue, anything else is exact-match.
-            // Compare on the local day, so an instant matches the day it
-            // falls on for the person.
+            // 'today' includes overdue, anything else is exact-match. Compared
+            // on the local day, so an instant matches the day it falls on for
+            // the person.
             Some(d) if d.local_date() == today => {
                 t.item.until.is_some_and(|td| td.local_date() <= today)
             }
@@ -582,24 +569,22 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
         })
         .collect();
 
-    // Sort per the user's requested mode. The smart default floats the
-    // what-should-I-do-next task to the top; alternative modes sort by
-    // a single dimension. --reverse flips the direction.
+    // The smart default floats the what-should-I-do-next task to the top; other
+    // modes sort by a single dimension.
     apply_sort(&mut filtered, args.sort, args.reverse, today);
 
     // Completed occurrences of recurring series, shown in the closed views.
-    // Collected from all tasks (the series itself stays open/advancing, so
-    // it is not in `filtered`). See JOT-000A / JYN-000A-B1.
+    // Collected from all tasks, since the series itself stays open and is not
+    // in `filtered`.
     let occurrences = if args.closed || args.all {
         collect_occurrences(&tasks, args)
     } else {
         Vec::new()
     };
 
-    // One table for everything: occurrence-history rows slot in behind
-    // the closed tasks (the smart sort keeps archived last), so history
-    // reads as a run of struck rows instead of a second table with its
-    // own frame and footer. JYN-0010-CA.
+    // One table for everything: occurrence-history rows follow the closed tasks
+    // (the smart sort keeps archived last), as struck rows rather than a second
+    // table.
     let occ_count = occurrences.len();
     let mut rows: Vec<LsRow> = filtered.iter().map(|t| LsRow::Task(t)).collect();
     let insert_at = rows
@@ -615,8 +600,8 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
         return Ok(());
     }
 
-    // Collision-aware short labels for task rows; occurrence rows carry
-    // their own `#N@DATE` addressing and bypass format_ids.
+    // Collision-aware short labels for task rows; occurrence rows carry their
+    // own `#N@DATE` addressing and bypass format_ids.
     let task_ids: Vec<&str> = rows
         .iter()
         .filter_map(|r| match r {
@@ -663,10 +648,10 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
         })
         .collect();
 
-    // Until cells render at date-level (a time-bearing value is shown in `jyn
-    // show`). Tasks get severity coloring; occurrence rows show the
-    // completed occurrence's date with no severity (the past is not
-    // "overdue"), dimmed in the print loop below.
+    // Until cells render at date level (a time is shown by `jyn show`). Tasks
+    // get severity coloring; occurrence rows show the completed occurrence's
+    // date with no severity (the past is not "overdue"), dimmed in the print
+    // loop below.
     let until_labels: Vec<(String, Option<Urgency>)> = rows
         .iter()
         .map(|r| match r {
@@ -703,7 +688,7 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
             LsRow::Occurrence { .. } => String::new(),
         })
         .collect();
-    // Tags: plain space-separated, no '#' - TAGS column sits rightmost.
+    // Tags: plain space-separated, no '#'; the TAGS column sits rightmost.
     let tag_labels: Vec<String> = rows
         .iter()
         .map(|r| match r {
@@ -777,9 +762,9 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
         + if show_assignee { assignee_width + 1 } else { 0 }
         + if show_tags { tags_width + 1 } else { 0 };
 
-    // Prefer hugging content: TITLE column = max(longest title, "TITLE")
-    // + 5 right-margin. If that does not fit in the terminal, fall back
-    // to Joy-style truncation and let the table span the full width.
+    // TITLE column hugs its content: max(longest title, "TITLE") + 5 right
+    // margin. If that does not fit the terminal, fall back to joy-style
+    // truncation and span the full width.
     let longest_title = rows
         .iter()
         .map(|r| match r {
@@ -850,11 +835,10 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
             };
             line.push_str(&format!(" {cell}"));
         }
-        // Strikethrough + dim for closed, fainter for archived. The
-        // styling wraps only the title text; trailing column padding
-        // stays plain so the line isn't struck through across empty
-        // space. In truncated mode we reserve 2 right-margin chars so
-        // the `...` ending doesn't touch the next column.
+        // Strikethrough and dim for closed, fainter for archived, on the title
+        // text only so trailing padding is not struck. In truncated mode 2
+        // right-margin chars are reserved so the `...` does not touch the next
+        // column.
         let full_title = match row {
             LsRow::Task(t) => t.item.title.as_str(),
             LsRow::Occurrence { title, .. } => title.as_str(),
@@ -870,14 +854,11 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
                 color::strikethrough_dim(&title_text)
             }
             LsRow::Task(_) => title_text.clone(),
-            // History rows read as completed work: same strike + dim as
-            // closed tasks.
             LsRow::Occurrence { .. } => color::strikethrough_dim(&title_text),
         };
         let pad = title_col.saturating_sub(display_width(&title_text));
         line.push_str(&format!(" {styled}{}", " ".repeat(pad)));
         if show_desc {
-            // Right-align the count so the digits line up cleanly.
             let cell = if desc_str.is_empty() {
                 format!("{:<w$}", "", w = desc_width)
             } else {
@@ -894,14 +875,14 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
             let cell = format!("{tag_str:<tags_width$}");
             line.push_str(&format!(" {}", color::info(&cell)));
         }
-        // Trim trailing whitespace so the row doesn't paint past the
-        // visible content in color mode.
+        // Trim trailing whitespace so the row does not paint past the visible
+        // content in color mode.
         println!("{}", line.trim_end());
     }
 
-    // Footer: task count plus the resolved data location, so the active
-    // store is always visible (especially when the list is empty because
-    // you are in the wrong directory). Path dimmed, home abbreviated.
+    // Footer: task count plus the resolved data location, dimmed with home
+    // abbreviated, so the active store is visible even for an empty list in the
+    // wrong directory.
     println!("{}", color::separator(frame_w));
     let task_count = rows.len() - occ_count;
     let counts = if occ_count == 0 {
@@ -923,10 +904,9 @@ fn run_ls(root: &Path, args: &LsArgs, mode: LabelMode) -> Result<()> {
     Ok(())
 }
 
-/// Collect completed-occurrence rows (`#N@DATE`, done date, title) from
-/// recurring tasks for the --closed / --all views, most recent first.
-/// These are read-only history rows synthesised from each series'
-/// override list; the bare `#N` always addresses the live series.
+/// Completed-occurrence rows (`#N@DATE`, done date, title) of recurring tasks
+/// for --closed / --all, most recent first. Read-only history synthesised from
+/// each series' override list; the bare `#N` always addresses the live series.
 fn collect_occurrences(tasks: &[Task], args: &LsArgs) -> Vec<(String, When, String)> {
     let mut rows: Vec<(String, When, String)> = Vec::new();
     for t in tasks {
@@ -949,15 +929,15 @@ fn collect_occurrences(tasks: &[Task], args: &LsArgs) -> Vec<(String, When, Stri
             ));
         }
     }
-    // Most recent first: compare by instant, a day as the end of the local
-    // day like any `until`, so date-only and time-bearing occurrences order
+    // Most recent first: compare by instant, a day as the end of the local day
+    // like any `until`, so date-only and time-bearing occurrences order
     // consistently.
     rows.sort_by_key(|row| std::cmp::Reverse(row.1.instant(Role::Until)));
     rows
 }
 
-/// Abbreviate a leading home-directory prefix to `~` for display.
-/// Falls back to the unmodified path when HOME is unset or unrelated.
+/// Abbreviate a leading home-directory prefix to `~` for display. Falls back to
+/// the unmodified path when HOME is unset or unrelated.
 fn abbreviate_home(path: &Path) -> String {
     let s = path.display().to_string();
     if let Ok(home) = std::env::var("HOME") {
@@ -976,9 +956,8 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
     let today = Local::now().date_naive();
     let width = color::terminal_width();
 
-    // ---- Top band: identity + classification ----
-    // Plain-text chunks power the width math; colored chunks power the
-    // print. They must stay in sync.
+    // Top band: identity and classification. Plain-text chunks power the width
+    // math, colored chunks power the print; they must stay in sync.
     let mut left_plain: Vec<String> = vec![format!("{}  {}", short, task.item.id)];
     let mut left_colored: Vec<String> = vec![format!(
         "{}  {}",
@@ -1042,7 +1021,6 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
         );
     }
 
-    // ---- Middle band: the actual content ----
     println!("{}", color::separator(width));
     let label_w = "Description:".len();
     println!(
@@ -1091,14 +1069,13 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
                     println!("{indent}{rest}");
                 }
             }
-            // Handle the rare case of a fully empty paragraph array
+            // A fully empty paragraph array.
             if !first_line_label_printed {
                 println!("{:<w$}", color::label("Description:"), w = label_w);
             }
         }
     }
 
-    // ---- Completed occurrences (recurring series history) ----
     if !task.completed_occurrences.is_empty() {
         println!("{}", color::separator(width));
         println!("{}", color::label("Completed occurrences:"));
@@ -1117,10 +1094,7 @@ fn run_show(root: &Path, id: &str, mode: LabelMode) -> Result<()> {
         }
     }
 
-    // ---- Bottom band: record timestamps ----
     println!("{}", color::separator(width));
-    // Whole footer line in label color - timestamps are record
-    // metadata, not content, and should recede visually.
     let mut footer_parts = vec![
         format!("Created: {}", task.item.created.format("%Y-%m-%d %H:%M")),
         format!("Updated: {}", task.item.updated.format("%Y-%m-%d %H:%M")),
@@ -1237,8 +1211,8 @@ fn run_close(root: &Path, id: &str) -> Result<()> {
     }
     let now = chrono::Utc::now();
 
-    // Recurring tasks complete the current occurrence and advance (or close
-    // the series when the rule is exhausted). See JOT-000A / JYN-000A-B1.
+    // Recurring tasks complete the current occurrence and advance, or close the
+    // series when the rule is exhausted.
     match task.complete_occurrence(now)? {
         jyn_core::model::CompletionResult::Advanced { next } => {
             task.item.updated = now;
@@ -1299,9 +1273,9 @@ fn parse_occurrence(id: &str, occ_str: &str) -> Result<When> {
 }
 
 fn run_reopen(root: &Path, id: &str) -> Result<()> {
-    // Occurrence form `SERIES@YYYY-MM-DD` or `SERIES@YYYY-MM-DDTHH:MM`:
-    // reopen one completed occurrence of a recurring series rather than
-    // the series itself. See JOT-000A / JYN-000C-B5.
+    // Occurrence form `SERIES@YYYY-MM-DD` or `SERIES@YYYY-MM-DDTHH:MM`: reopen
+    // one completed occurrence of a recurring series rather than the series
+    // itself.
     if let Some((series, occ_str)) = id.split_once('@') {
         let occ = parse_occurrence(id, occ_str)?;
         let mut task = storage::load_task(root, series).context("loading task")?;
@@ -1406,18 +1380,14 @@ fn run_rm(root: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Color until labels on a traffic-light-plus-dim gradient so dates are
-/// always visually distinct from the title: overdue red, today yellow,
-/// soon (this week) secondary green, later dim grey.
-/// Apply the user-selected sort mode to `tasks`. All modes keep
-/// archived/closed at the bottom (archived last, closed after active)
-/// so the secondary dimension only reorders within those buckets.
+/// Apply the chosen sort mode. All modes keep archived/closed at the bottom
+/// (archived last, closed after active); the secondary dimension reorders only
+/// within those buckets.
 fn apply_sort(tasks: &mut [&Task], mode: SortMode, reverse: bool, today: chrono::NaiveDate) {
     match mode {
         SortMode::Smart => tasks.sort_by_key(|t| sort_key(t, today)),
         SortMode::Created => tasks.sort_by_key(|t| (t.archived, is_closed(t), t.item.created)),
         SortMode::Updated => {
-            // Updated: newest first (reverse the created-style tuple).
             tasks.sort_by(|a, b| {
                 (a.archived, is_closed(a), std::cmp::Reverse(a.item.updated)).cmp(&(
                     b.archived,
@@ -1437,9 +1407,9 @@ fn apply_sort(tasks: &mut [&Task], mode: SortMode, reverse: bool, today: chrono:
             });
         }
         SortMode::Until => {
-            // No-date tasks always land at the end within their bucket.
-            // Compare on the UTC instant so date and datetime variants
-            // order consistently.
+            // No-date tasks always land at the end within their bucket. Compare
+            // on the UTC instant so date and datetime variants order
+            // consistently.
             tasks.sort_by_key(|t| {
                 (
                     t.archived,
@@ -1480,14 +1450,13 @@ fn priority_rank(p: &joy_core::model::item::Priority) -> u8 {
     }
 }
 
-/// Ordering key for the default ls sort.
-///
-/// The tuple sorts lexicographically; lower values float to the top.
-///   0. archived (false < true)       - active + closed before archived
-///   1. closed   (false < true)       - active before closed
-///   2. urgency  (u8)                 - overdue, today, soon, later, none
-///   3. priority (u8)                 - extreme, critical, high, medium, low
-///   4. created  (DateTime<Utc>)      - older first as a stable tiebreak
+/// Ordering key for the default ls sort; lexicographic, lower floats to the
+/// top:
+///   0. archived: active and closed before archived
+///   1. closed: active before closed
+///   2. urgency (u8): overdue, today, soon, later, none
+///   3. priority (u8): extreme, critical, high, medium, low
+///   4. created: older first as a stable tiebreak
 fn sort_key(
     task: &Task,
     today: chrono::NaiveDate,
@@ -1495,8 +1464,8 @@ fn sort_key(
     let closed = matches!(task.item.status, joy_core::model::item::Status::Closed);
     let urgency: u8 = match task.item.until {
         Some(d) => {
-            // Urgency bucket on the calendar date; time-of-day does not
-            // change today/overdue semantics.
+            // Urgency bucket on the calendar date; time of day does not change
+            // today/overdue.
             let delta = (until_day(d) - today).num_days();
             if delta < 0 {
                 0 // overdue
@@ -1529,10 +1498,9 @@ fn colored_until(label: &str, severity: Urgency) -> String {
     }
 }
 
-/// Priority label for display. Returns `None` for the default Medium
-/// so callers can hide the column and status cell when nothing is
-/// out-of-band. `Long` spells names out ('extreme'), `Short` uses the
-/// three-letter abbreviations from joy-cli ('ext').
+/// Priority label for display. `None` for the default Medium, so callers can
+/// hide the column and status cell. `Long` spells names out ('extreme'),
+/// `Short` uses joy-cli's three-letter abbreviations ('ext').
 fn priority_label(p: &Priority, mode: LabelMode) -> Option<&'static str> {
     match (p, mode) {
         (Priority::Low, _) => Some("low"),
@@ -1555,9 +1523,8 @@ fn colored_priority(p: &Priority, label: &str) -> String {
     }
 }
 
-/// Word-wrap text to the given width. Whitespace-only input returns empty.
-/// Words longer than the width are emitted on their own line uncut (so the
-/// terminal decides how to visually break them).
+/// Word-wrap text to the given width. Whitespace-only input returns empty. A
+/// word longer than the width is emitted on its own line uncut.
 fn wrap_text(text: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut current = String::new();
@@ -1578,9 +1545,8 @@ fn wrap_text(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-/// Truncate a title to `max_len` characters, appending `...` when the
-/// original exceeds the limit. Returns the original string untouched
-/// when it already fits.
+/// Truncate a title to `max_len` characters, appending `...` when the original
+/// exceeds the limit; unchanged when it fits.
 fn truncate_title(title: &str, max_len: usize) -> String {
     if display_width(title) <= max_len {
         return title.to_string();
@@ -1588,7 +1554,7 @@ fn truncate_title(title: &str, max_len: usize) -> String {
     if max_len <= 3 {
         return ".".repeat(max_len);
     }
-    // the same cut as joy's `ls`: whole characters up to the width
+    // The same cut as joy's `ls`: whole characters up to the width.
     let target = max_len - 3;
     let mut width = 0;
     let mut end = 0;
@@ -1630,7 +1596,6 @@ mod until_tests {
         assert_eq!(until, When::Date(day(2026, 12, 1)));
         assert_eq!(until.label(), "2026-12-01");
         assert_eq!(until_day(until), day(2026, 12, 1));
-        // words are days too
         let tomorrow = read_until("tomorrow", today).unwrap();
         assert_eq!(tomorrow, When::Date(day(2026, 11, 21)));
         assert_eq!(until_day(tomorrow), day(2026, 11, 21));
@@ -1649,8 +1614,8 @@ mod until_tests {
         assert!(read_until("someday", today).is_err());
     }
 
-    /// JYN-01: the verifier's trace. At 80 columns the cut is at byte 72,
-    /// in the middle of the `ä` that takes bytes 71 and 72.
+    /// At 80 columns the cut is at byte 72, in the middle of the `ä` that takes
+    /// bytes 71 and 72.
     #[test]
     fn a_title_is_cut_on_a_character_not_inside_one() {
         let title = format!("{}ä{}", "a".repeat(71), "bcdef");
@@ -1659,7 +1624,6 @@ mod until_tests {
         assert_eq!(display_width(&cut), 75);
         // an emoji takes two columns and four bytes
         assert_eq!(truncate_title("ab😀😀😀", 6), "ab...");
-        // what fits stays as it is
         assert_eq!(truncate_title("Übersicht", 9), "Übersicht");
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# jyn --recur: set/clear an RRULE on a task. JYN-0009-01.
+# jyn --recur: set/clear an RRULE on a task.
 
 load setup
 
